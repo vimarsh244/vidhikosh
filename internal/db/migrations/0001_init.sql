@@ -420,8 +420,9 @@ CREATE TABLE api_tokens (
 CREATE TABLE alerts_sent (
   saved_search_id INTEGER NOT NULL REFERENCES saved_searches(id) ON DELETE CASCADE,
   document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  channel TEXT NOT NULL,               -- email | webhook
   at INTEGER NOT NULL,
-  PRIMARY KEY (saved_search_id, document_id)
+  PRIMARY KEY (saved_search_id, document_id, channel)
 );
 
 -- Sequence of catalogue changes; brings a search snapshot up to date.

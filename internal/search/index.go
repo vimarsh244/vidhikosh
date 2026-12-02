@@ -42,13 +42,12 @@ CREATE TABLE IF NOT EXISTS docs(
   id INTEGER PRIMARY KEY, title TEXT, number TEXT, kind TEXT, law TEXT, authority TEXT, court TEXT, bench TEXT, outcome TEXT,
   date TEXT, year TEXT, language TEXT, source TEXT, sources TEXT, pages INTEGER, created INTEGER);
 CREATE INDEX IF NOT EXISTS docs_date ON docs(date);
-CREATE TABLE IF NOT EXISTS page_rows(id INTEGER PRIMARY KEY, sha TEXT NOT NULL, page INTEGER NOT NULL, method TEXT);
+CREATE TABLE IF NOT EXISTS page_rows(id INTEGER PRIMARY KEY, sha TEXT NOT NULL, page INTEGER NOT NULL, method TEXT, hash INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS page_body(id INTEGER PRIMARY KEY, body BLOB NOT NULL);
 CREATE VIRTUAL TABLE IF NOT EXISTS title_fts USING fts5(title, number, summary, tags, content='', contentless_delete=1, tokenize="porter unicode61 remove_diacritics 1 categories 'L* N* Co Mn Mc'");
 CREATE VIRTUAL TABLE IF NOT EXISTS page_fts USING fts5(title, body, tags, content='', contentless_delete=1, tokenize="porter unicode61 remove_diacritics 1 categories 'L* N* Co Mn Mc'");
 CREATE TABLE IF NOT EXISTS terms(term TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS embeddings(id INTEGER PRIMARY KEY, doc_id INTEGER NOT NULL, page INTEGER NOT NULL, model TEXT NOT NULL, dims INTEGER NOT NULL, vec BLOB NOT NULL);
-CREATE INDEX IF NOT EXISTS embeddings_doc ON embeddings(doc_id);
+CREATE TABLE IF NOT EXISTS embeddings(id INTEGER PRIMARY KEY, hash INTEGER NOT NULL, model TEXT NOT NULL, vec BLOB NOT NULL);
 `
 
 // A page's row number carries its document: doc<<pageBits | position. Ranking
@@ -453,7 +452,7 @@ func (x *Index) Put(ctx context.Context, id int64) error {
 			return err
 		}
 		if gone {
-			_, err := tx.ExecContext(ctx, `DELETE FROM embeddings WHERE doc_id=?`, id)
+			_, err := tx.ExecContext(ctx, `DELETE FROM embeddings WHERE id BETWEEN ? AND ?`, id<<pageBits, id<<pageBits|(1<<pageBits-1))
 			return err
 		}
 		return x.insert(ctx, tx, d, j, srcs, pages)
@@ -500,7 +499,7 @@ func (x *Index) insert(ctx context.Context, tx *sql.Tx, d library.Document, j li
 	vocab := map[string]bool{}
 	vocabWords(vocab, d.Title)
 	for i, p := range pages {
-		if i < 40 && p.Quality >= 50 {
+		if i < 4 && p.Quality >= 50 {
 			vocabWords(vocab, p.Text)
 		}
 	}
@@ -521,7 +520,7 @@ func (x *Index) insert(ctx context.Context, tx *sql.Tx, d library.Document, j li
 		}
 		rid := d.ID<<pageBits | n
 		n++
-		if _, err := tx.ExecContext(ctx, `INSERT INTO page_rows(id,sha,page,method) VALUES(?,?,?,?)`, rid, p.File.SHA, p.N, p.Method); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO page_rows(id,sha,page,method,hash) VALUES(?,?,?,?,?)`, rid, p.File.SHA, p.N, p.Method, textHash(d.Title, p.Text)); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO page_body(id,body) VALUES(?,?)`, rid, x.enc.EncodeAll([]byte(p.Text), nil)); err != nil {

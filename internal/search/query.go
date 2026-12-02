@@ -8,8 +8,10 @@ import (
 	"html"
 	"html/template"
 	"math"
+	"net/url"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -31,6 +33,8 @@ type Query struct {
 	Sort    string // "" = relevance | newest | oldest
 	Page    int
 	PerPage int
+	Strict  bool  // never correct spelling or loosen
+	Since   int64 // only documents added after this time (unix), with Sort
 }
 
 // Filters narrow a search. Empty fields do not filter.
@@ -137,6 +141,37 @@ func Parse(raw string) Query {
 	if len(q.Words) > 32 {
 		q.Words = q.Words[:32]
 	}
+	return q
+}
+
+// FromValues reads a search from a web address's parameters.
+func FromValues(v url.Values) Query {
+	q := Parse(v.Get("q"))
+	f := &q.Filters
+	set := func(dst *string, k string) {
+		if x := v.Get(k); x != "" {
+			*dst = x
+		}
+	}
+	set(&f.Law, "law")
+	set(&f.Kind, "kind")
+	set(&f.Court, "court")
+	set(&f.Authority, "authority")
+	set(&f.Language, "language")
+	set(&f.Year, "year")
+	set(&f.Source, "source")
+	if d := model.ParseDate(v.Get("from")); d != "" {
+		f.From = d
+	}
+	if d := model.ParseDate(v.Get("to")); d != "" {
+		f.To = d
+	}
+	switch v.Get("sort") {
+	case "newest", "oldest":
+		q.Sort = v.Get("sort")
+	}
+	q.Page, _ = strconv.Atoi(v.Get("page"))
+	q.Page = min(max(1, q.Page), 50)
 	return q
 }
 
@@ -334,7 +369,7 @@ func (x *Index) Search(ctx context.Context, q Query, syn map[string][]string) (R
 	if err != nil {
 		return res, err
 	}
-	if len(ranked) == 0 && m != "" {
+	if len(ranked) == 0 && m != "" && !q.Strict {
 		// Correct spelling, then loosen to any word.
 		if alt := x.correct(ctx, q); alt != "" {
 			res.Suggest = alt
@@ -356,8 +391,11 @@ func (x *Index) Search(ctx context.Context, q Query, syn map[string][]string) (R
 			}
 		}
 	}
-	if q.Text != "" && q.Sort == "" && q.Page <= 3 {
-		if fused, ok := x.hybrid(ctx, q, ranked); ok {
+	if q.Text != "" && q.Sort == "" && x.Lib.Settings.Bool("embed.enabled") {
+		if pages == nil {
+			pages = map[int64]int64{}
+		}
+		if fused, ok := x.hybrid(ctx, q, ranked, pages); ok {
 			ranked, res.Hybrid = fused, true
 		}
 	}
@@ -579,6 +617,9 @@ func dateCond(f Filters) (string, []any) {
 func (x *Index) listed(ctx context.Context, q Query, m, tags string) ([]rankedDoc, map[int64]int64, error) {
 	sub, args := matchedDocs(m, tags, q.without())
 	dc, da := dateCond(q.Filters)
+	if q.Since > 0 {
+		dc, da = dc+` AND d.created>?`, append(da, q.Since)
+	}
 	dir := "DESC"
 	if q.Sort == "oldest" {
 		dir = "ASC"
@@ -1021,3 +1062,9 @@ func (x *Index) Suggest(ctx context.Context, text string) ([]Suggestion, error) 
 	}
 	return out, nil
 }
+
+// Terms are the words to highlight for a query.
+func (q Query) Terms(syn map[string][]string) []string { return q.highlightTerms(syn) }
+
+// Mark escapes s and marks the terms in it.
+func Mark(s string, terms []string) template.HTML { return mark(s, terms) }

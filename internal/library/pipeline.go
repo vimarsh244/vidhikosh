@@ -790,3 +790,7 @@ func firstSentence(text string) string {
 	}
 	return ""
 }
+
+func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+func jobsOpt(p int) jobs.Opt { return jobs.Opt{Priority: p} }
