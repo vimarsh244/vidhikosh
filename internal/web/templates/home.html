@@ -1,3 +1,4 @@
+{{define "bodyclass"}}homepage{{end}}
 {{define "main"}}{{with .Data}}
 {{if .Setup}}<section class="card setup"><h1>Set up your library</h1><ol><li><a href="/admin/check">Check that this server can reach each source</a></li><li><a href="/admin/sources">Turn on the sources you want</a></li><li><a href="/admin/login">Add a way for people to sign in</a></li><li><a href="/admin/storage">Confirm the bucket is syncing</a></li></ol></section>{{end}}
 <div class="home">
@@ -5,7 +6,7 @@
 {{range .Days}}<h2 class="dayhead"><time datetime="{{.Date}}">{{day .Date}}</time><span>{{len .Docs}}</span></h2><ul class="rows">{{range .Docs}}{{template "doc-row" .}}{{end}}</ul>{{else}}{{if not .Setup}}<div class="empty"><h2>Nothing here yet</h2><p>Documents appear once sources are turned on.</p></div>{{end}}{{end}}
 </section>
 <aside class="rail">
-{{if .Week}}<section class="card"><h2>Last 7 days</h2><ul class="bars">{{range .Week}}<li><a href="/laws/{{.Key}}"><span>{{lawShort .Key}}</span><meter min="0" max="{{$.Data.Most}}" value="{{.N}}">{{.N}}</meter><b>{{.N}}</b></a></li>{{end}}</ul></section>{{end}}
+{{if .Week}}<section class="card"><h2>This week</h2><ul class="bars">{{range .Week}}<li><a href="/laws/{{.Key}}"><span>{{lawShort .Key}}</span><b>{{.N}}</b></a></li>{{end}}</ul></section>{{end}}
 {{if .Due}}<section class="card"><h2>Due soon</h2><ul class="due">{{range .Due}}<li><time datetime="{{.On}}">{{day .On}}</time><span>{{.Title}}</span></li>{{end}}</ul><p><a href="/calendar">All due dates</a></p></section>{{end}}
 {{range .Saved}}{{if .Docs}}<section class="card"><h2><a href="{{.URL}}">{{.Name}}</a></h2><ul class="mini">{{range .Docs}}<li><a href="{{.URL}}">{{trunc 90 .Title}}</a><time>{{date .Date}}</time></li>{{end}}</ul></section>{{end}}{{end}}
 <p class="dim">{{num .Total}} documents</p>

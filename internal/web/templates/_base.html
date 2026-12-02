@@ -16,11 +16,26 @@
 <body class="{{block "bodyclass" .}}{{end}}">
 <a class="skip" href="#main">Skip to content</a>
 {{if eq .Nav "login"}}<main id="main" class="bare">{{template "main" .}}</main>{{else}}
+<nav class="side" aria-label="Main">
+  <a class="brand" href="/" aria-label="{{.Site}}, home"><svg viewBox="9 4 14 24" aria-hidden="true"><path d="M20.99 22.71Q20.99 24.04 20.31 25Q19.64 25.96 18.43 26.48Q17.22 27 15.64 27Q14.38 27 13.12 26.62Q11.87 26.24 10.84 25.3L12.47 23.31Q13.11 23.92 13.91 24.27Q14.71 24.61 15.68 24.61Q16.83 24.61 17.51 24.15Q18.19 23.68 18.19 22.83Q18.19 22.31 17.93 21.95Q17.68 21.59 17.16 21.32Q16.64 21.06 15.86 20.84L14.01 20.32Q12.62 19.92 11.78 19.33Q10.93 18.74 10.56 18.02Q10.2 17.3 10.2 16.54Q10.2 15.41 10.87 14.5Q11.55 13.58 12.92 13.01V12.65Q12.05 12.08 11.52 11.21Q10.99 10.34 10.99 9.2Q10.99 7.86 11.67 6.92Q12.36 5.99 13.55 5.49Q14.75 5 16.32 5Q17.6 5 18.86 5.37Q20.13 5.75 21.16 6.7L19.5 8.69Q18.86 8.08 18.09 7.73Q17.33 7.39 16.26 7.39Q15.17 7.39 14.48 7.81Q13.79 8.22 13.79 9.1Q13.79 9.59 14.05 9.95Q14.31 10.3 14.83 10.56Q15.34 10.82 16.12 11.04L17.96 11.55Q19.38 11.94 20.22 12.54Q21.07 13.14 21.44 13.86Q21.8 14.58 21.8 15.37Q21.8 16.5 21.13 17.42Q20.45 18.33 19.06 18.9V19.23Q19.95 19.81 20.47 20.68Q20.99 21.55 20.99 22.71ZM19.02 16.33Q19.02 15.82 18.81 15.39Q18.6 14.95 18.1 14.6Q17.59 14.26 16.72 14.01L14.9 13.51Q14.7 13.46 14.5 13.4Q14.29 13.33 14.09 13.25Q13.56 13.75 13.26 14.33Q12.96 14.91 12.96 15.58Q12.96 16.34 13.46 16.91Q13.95 17.48 15.26 17.86L17.08 18.36Q17.28 18.41 17.49 18.49Q17.71 18.57 17.9 18.64Q18.43 18.12 18.73 17.55Q19.02 16.99 19.02 16.33Z"/></svg><span>{{.Site}}</span></a>
+  <a class="n" href="/" {{if eq .Nav "home"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M3 9.5 10 4l7 5.5V16H3z"/></svg>Home</a>
+  <a class="n" href="/search" {{if eq .Nav "search"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 4 4"/></svg>Search</a>
+  <a class="n" href="/laws" {{if eq .Nav "laws"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M4 4h5.5v12H4zM10.5 4H16v12h-5.500z"/></svg>Laws</a>
+  <a class="n" href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M3.500 5h13v11.500h-13zM3.500 8.500h13M7 3v3M13 3v3"/></svg>Due dates</a>
+  <a class="n" href="/hsn" {{if eq .Nav "hsn"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M7.500 3 6 17M14 3l-1.500 14M3.500 7.500h13.500M3 12.500h13.500"/></svg>HSN</a>
+  {{if .User}}{{if not .User.BreakGlass}}<a class="n" href="/saved" {{if eq .Nav "saved"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M5.500 3h9v14L10 13.500 5.500 17z"/></svg>Saved</a>{{end}}{{end}}
+  {{if and .Notices .User}}{{if not .User.BreakGlass}}<a class="n" href="/notices" {{if eq .Nav "notices"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M5 2.500h7l3 3v12H5zM12 2.500v3h3M7.500 10h5M7.500 13h5"/></svg>Notices</a>{{end}}{{end}}
+  {{if .User.CanEdit}}<a class="n" href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M3 11h4l1.500 2.500h3L13 11h4M3 11l2.500-7h9L17 11v5.500H3z"/></svg>Inbox</a>{{end}}
+  <a class="n" href="/sources" {{if eq .Nav "sources"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M10 3 3 6.500h14zM4.500 8v6M8 8v6M12 8v6M15.500 8v6M3 16.500h14"/></svg>Sources</a>
+  {{if .User.IsAdmin}}<a class="n" href="/admin" {{if eq .Nav "admin"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.500"/><path d="M10 3v2.500M10 14.500V17M3 10h2.500M14.500 10H17M5 5l1.800 1.800M13.200 13.200 15 15M15 5l-1.800 1.800M6.800 13.200 5 15"/></svg>Admin</a>{{end}}
+  <div class="sub"><h2>Subjects</h2>{{$p := .Path}}{{range laws}}<a class="n" href="/laws/{{.Key}}" {{if eq $p (printf "/laws/%s" .Key)}}aria-current="page"{{end}}>{{.Short}}</a>{{end}}</div>
+</nav>
+<div class="app">
 <header class="top">
-  <a class="brand" href="/" aria-label="{{.Site}}, home"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 5.5h14.5a4 4 0 0 1 4 4V27H10a4 4 0 0 1-4-4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 23a4 4 0 0 1 4-4h14.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 10h8M11 14h5" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/></svg><span>{{.Site}}</span></a>
+  <a class="brand" href="/" aria-label="{{.Site}}, home"><svg viewBox="9 4 14 24" aria-hidden="true"><path d="M20.99 22.71Q20.99 24.04 20.31 25Q19.64 25.96 18.43 26.48Q17.22 27 15.64 27Q14.38 27 13.12 26.62Q11.87 26.24 10.84 25.3L12.47 23.31Q13.11 23.92 13.91 24.27Q14.71 24.61 15.68 24.61Q16.83 24.61 17.51 24.15Q18.19 23.68 18.19 22.83Q18.19 22.31 17.93 21.95Q17.68 21.59 17.16 21.32Q16.64 21.06 15.86 20.84L14.01 20.32Q12.62 19.92 11.78 19.33Q10.93 18.74 10.56 18.02Q10.2 17.3 10.2 16.54Q10.2 15.41 10.87 14.5Q11.55 13.58 12.92 13.01V12.65Q12.05 12.08 11.52 11.21Q10.99 10.34 10.99 9.2Q10.99 7.86 11.67 6.92Q12.36 5.99 13.55 5.49Q14.75 5 16.32 5Q17.6 5 18.86 5.37Q20.13 5.75 21.16 6.7L19.5 8.69Q18.86 8.08 18.09 7.73Q17.33 7.39 16.26 7.39Q15.17 7.39 14.48 7.81Q13.79 8.22 13.79 9.1Q13.79 9.59 14.05 9.95Q14.31 10.3 14.83 10.56Q15.34 10.82 16.12 11.04L17.96 11.55Q19.38 11.94 20.22 12.54Q21.07 13.14 21.44 13.86Q21.8 14.58 21.8 15.37Q21.8 16.5 21.13 17.42Q20.45 18.33 19.06 18.9V19.23Q19.95 19.81 20.47 20.68Q20.99 21.55 20.99 22.71ZM19.02 16.33Q19.02 15.82 18.81 15.39Q18.6 14.95 18.1 14.6Q17.59 14.26 16.72 14.01L14.9 13.51Q14.7 13.46 14.5 13.4Q14.29 13.33 14.09 13.25Q13.56 13.75 13.26 14.33Q12.96 14.91 12.96 15.58Q12.96 16.34 13.46 16.91Q13.95 17.48 15.26 17.86L17.08 18.36Q17.28 18.41 17.49 18.49Q17.71 18.57 17.9 18.64Q18.43 18.12 18.73 17.55Q19.02 16.99 19.02 16.33Z"/></svg><span>{{.Site}}</span></a>
   <form class="find" action="/search" method="get" role="search">
     <svg class="i" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 4 4"/></svg>
-    <input id="q" name="q" type="search" value="{{.Query}}" placeholder="Search, or type 143(2), 08/2026, ITA 2565/Ahd/2025" autocomplete="off" spellcheck="false" aria-label="Search"
+    <input id="q" name="q" type="search" value="{{.Query}}" placeholder="Search words, a section or a number" autocomplete="off" spellcheck="false" aria-label="Search"
       hx-get="/api/suggest" hx-trigger="input changed delay:120ms" hx-target="#suggest" hx-swap="innerHTML" hx-sync="this:replace">
     <kbd>/</kbd>
     <div id="suggest" class="suggest" role="listbox" aria-label="Suggestions"></div>
@@ -38,19 +53,6 @@
     {{else}}<a class="btn small" href="/login">Sign in</a>{{end}}
   </nav>
 </header>
-<div class="frame">
-<nav class="side" aria-label="Main">
-  <a href="/" {{if eq .Nav "home"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M3 9.5 10 4l7 5.5V16H3z"/></svg>Home</a>
-  <a href="/search" {{if eq .Nav "search"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 4 4"/></svg>Search</a>
-  <a href="/laws" {{if eq .Nav "laws"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M4 4h5.5v12H4zM10.5 4H16v12h-5.500z"/></svg>Laws</a>
-  <a href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M3.500 5h13v11.500h-13zM3.500 8.500h13M7 3v3M13 3v3"/></svg>Due dates</a>
-  <a href="/hsn" {{if eq .Nav "hsn"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M7.500 3 6 17M14 3l-1.500 14M3.500 7.500h13.500M3 12.500h13.500"/></svg>HSN, SAC</a>
-  {{if .User}}{{if not .User.BreakGlass}}<a href="/saved" {{if eq .Nav "saved"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M5.500 3h9v14L10 13.500 5.500 17z"/></svg>Saved</a>{{end}}{{end}}
-  {{if and .Notices .User}}{{if not .User.BreakGlass}}<a href="/notices" {{if eq .Nav "notices"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M5 2.500h7l3 3v12H5zM12 2.500v3h3M7.500 10h5M7.500 13h5"/></svg>Notices</a>{{end}}{{end}}
-  {{if .User.CanEdit}}<a href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M3 11h4l1.500 2.500h3L13 11h4M3 11l2.500-7h9L17 11v5.500H3z"/></svg>Inbox</a>{{end}}
-  <a href="/sources" {{if eq .Nav "sources"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M10 3 3 6.500h14zM4.500 8v6M8 8v6M12 8v6M15.500 8v6M3 16.500h14"/></svg>Sources</a>
-  {{if .User.IsAdmin}}<a href="/admin" {{if eq .Nav "admin"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.500"/><path d="M10 3v2.500M10 14.500V17M3 10h2.500M14.500 10H17M5 5l1.800 1.800M13.200 13.200 15 15M15 5l-1.800 1.800M6.800 13.200 5 15"/></svg>Admin</a>{{end}}
-</nav>
 <main id="main" tabindex="-1">
   {{if .ReadOnly}}<p class="banner">This copy is read-only while the app is being updated. Reading and search work; changes resume in a moment.</p>{{end}}
   {{if .Flash}}<p class="banner ok" role="status">{{.Flash}}</p>{{end}}
@@ -60,10 +62,7 @@
 </div>{{end}}
 </body></html>{{end}}
 
-{{define "doc-row"}}<li class="row" data-doc="{{.ID}}"><a href="{{.URL}}"><span class="t">{{.Title}}</span>
-<span class="m">{{if .Number}}<b>{{.Number}}</b>{{end}}<span class="law law-{{.Law}}">{{.LawShort}}</span><span>{{.KindName}}</span>{{if .Authority}}<span>{{trunc 44 .Authority}}</span>{{end}}</span></a></li>{{end}}
-
-{{define "law-dot"}}<i class="dot law-{{.}}"></i>{{end}}
+{{define "doc-row"}}<li class="row" data-doc="{{.ID}}"><a href="{{.URL}}"><span class="law">{{.LawShort}}</span><span class="t">{{.Title}}</span><span class="k">{{.KindName}}{{if .Number}} <b>{{.Number}}</b>{{end}}</span>{{if .Authority}}<span class="by">{{.Authority}}</span>{{end}}</a></li>{{end}}
 
 {{define "suggest"}}{{range .Items}}<a role="option" href="{{.URL}}"><span>{{.Label}}</span><small>{{.Sub}}</small></a>{{end}}{{if .Q}}<a role="option" class="all" href="/search?q={{.Q}}">Search everything for <b>{{.Q}}</b></a>{{end}}{{end}}
 

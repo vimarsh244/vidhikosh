@@ -1,3 +1,4 @@
+{{define "bodyclass"}}onelaw{{end}}
 {{define "main"}}{{$k := .Data.Law}}<header class="pagehead"><h1>{{lawName $k}}</h1><p class="chips">{{range .Data.Kinds}}<a class="chip" href="/search?law={{$k}}&amp;kind={{.Key}}&amp;sort=newest">{{kindName .Key}} <b>{{num .N}}</b></a>{{end}}</p></header>
 {{if .Data.Acts}}<p class="chips">{{range .Data.Acts}}<a class="chip act" href="/acts/{{.Key}}">{{.Short}}</a>{{end}}</p>{{end}}
 {{range .Data.Days}}<h2 class="dayhead"><time datetime="{{.Date}}">{{day .Date}}</time><span>{{len .Docs}}</span></h2><ul class="rows">{{range .Docs}}{{template "doc-row" .}}{{end}}</ul>{{else}}<div class="empty"><h2>No documents yet</h2></div>{{end}}

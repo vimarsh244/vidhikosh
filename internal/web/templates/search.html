@@ -1,4 +1,4 @@
-{{define "bodyclass"}}wide{{end}}
+{{define "bodyclass"}}wide searchpage{{end}}
 {{define "main"}}{{$d := .Data}}<h1 class="vh">Search</h1><div class="search">
 <aside class="facets" aria-label="Filters"><details open class="fold"><summary>Filters</summary>
 <form class="stack" method="get" action="/search"><input type="hidden" name="q" value="{{$d.Q.Raw}}">{{range list "law" "kind" "court" "year" "language" "authority" "sort"}}{{$v := $d.V.Get .}}{{if $v}}<input type="hidden" name="{{.}}" value="{{$v}}">{{end}}{{end}}
