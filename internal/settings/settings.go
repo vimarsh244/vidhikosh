@@ -82,6 +82,11 @@ var Defs = []Def{
 	{Key: "smtp.from", Group: "alerts", Label: "From address", Kind: Text},
 	{Key: "alerts.hour", Group: "alerts", Label: "Daily digest hour", Help: "0–23, in the site's time zone.", Kind: Int, Default: "8", MaxInt: 23},
 
+	{Key: "imap.host", Group: "inbox", Label: "Mailbox for documents", Help: "An IMAP server with TLS. Attachments from editors go to the inbox for review.", Kind: Text},
+	{Key: "imap.user", Group: "inbox", Label: "Mailbox user", Kind: Text},
+	{Key: "imap.password", Group: "inbox", Label: "Mailbox password", Kind: Secret},
+	{Key: "imap.folder", Group: "inbox", Label: "Folder", Kind: Text, Default: "INBOX"},
+
 	{Key: "embed.enabled", Group: "embed", Label: "Embeddings and hybrid search", Kind: Bool, Default: "false"},
 	{Key: "embed.url", Group: "embed", Label: "API address", Help: "OpenAI-compatible, for example https://api.openai.com/v1 or http://ollama:11434/v1.", Kind: Text},
 	{Key: "embed.key", Group: "embed", Label: "API key", Kind: Secret},

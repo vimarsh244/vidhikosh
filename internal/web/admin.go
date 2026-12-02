@@ -47,7 +47,7 @@ func (s *Server) adminRoutes() {
 	m.HandleFunc("POST /admin/mcp", s.admin(s.adminMCPAct))
 	m.HandleFunc("GET /admin/storage", s.admin(s.adminStorage))
 	m.HandleFunc("POST /admin/storage", s.admin(s.adminStorageAct))
-	m.HandleFunc("GET /admin/alerts", s.admin(s.adminGroup("alerts", "Alerts", "alerts", "agent")))
+	m.HandleFunc("GET /admin/alerts", s.admin(s.adminGroup("alerts", "Mail and alerts", "alerts", "inbox", "agent")))
 	m.HandleFunc("GET /admin/general", s.admin(s.adminGroup("general", "General", "general", "fetch")))
 	m.HandleFunc("GET /admin/embeddings", s.admin(s.adminEmbed))
 	m.HandleFunc("GET /admin/system", s.admin(s.adminSystem))
@@ -95,7 +95,7 @@ func (s *Server) adminPage(w http.ResponseWriter, r *http.Request, tpl, title, t
 
 func (s *Server) adminGroup(tab, title string, groups ...string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		s.adminPage(w, r, "admin_group", title, tab, map[string]any{"Groups": s.group(groups...), "Agent": tab == "alerts"})
+		s.adminPage(w, r, "admin_group", title, tab, map[string]any{"Groups": s.group(groups...), "Agent": tab == "alerts", "AgentSeen": s.App.Relay.Seen(), "AgentOn": s.App.Settings.Bool("agent.enabled"), "MailErr": s.App.Settings.State(r.Context(), "mail.error")})
 	}
 }
 
@@ -765,6 +765,12 @@ func (s *Server) adminUsersAct(w http.ResponseWriter, r *http.Request) {
 			}
 			return nil
 		})
+	case "factor":
+		if s.App.Notices == nil {
+			err = errors.New("client notices are off")
+		} else {
+			err, msg = s.App.Notices.ResetFactor(ctx, id), "They will set up a second step again at their next visit to Notices."
+		}
 	case "signout":
 		err = s.App.DB.ExecUrgent(ctx, `DELETE FROM sessions WHERE user_id=?`, id)
 	case "delete":

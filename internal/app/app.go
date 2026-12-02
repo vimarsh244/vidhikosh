@@ -195,6 +195,9 @@ func (a *App) periodic(ctx context.Context) {
 		do("orphans", 7*24*time.Hour, a.CheckOrphans)
 		do("duedates", 24*time.Hour, a.dueDates)
 		do("tidy", 24*time.Hour, a.tidy)
+		if a.Settings.Get("imap.host") != "" {
+			do("mail", 10*time.Minute, a.ReadMail)
+		}
 	}
 }
 
