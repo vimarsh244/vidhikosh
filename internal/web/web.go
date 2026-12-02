@@ -51,6 +51,11 @@ type Server struct {
 
 // New builds the handler.
 func New(a *app.App) (http.Handler, error) {
+	_, h, err := build(a)
+	return h, err
+}
+
+func build(a *app.App) (*Server, http.Handler, error) {
 	s := &Server{App: a, Log: a.Log, asset: map[string]string{}, mux: http.NewServeMux()}
 	s.Auth = auth.New(a.DB, a.Cfg, a.Settings, &http.Client{Timeout: 20 * time.Second})
 	err := fs.WalkDir(staticFS, "static", func(p string, d fs.DirEntry, err error) error {
@@ -66,10 +71,10 @@ func New(a *app.App) (http.Handler, error) {
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := s.loadTemplates(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	s.OAuth = &oauth.Server{DB: a.DB, Auth: s.Auth, Settings: a.Settings, Issuer: a.Cfg.BaseURL, Box: secret.New(a.Cfg.SecretKey, "oauth"), User: userOf, Consent: s.consent,
 		Problem: func(w http.ResponseWriter, r *http.Request, msg string) {
@@ -78,7 +83,7 @@ func New(a *app.App) (http.Handler, error) {
 	s.OAuth.Routes(s.mux)
 	s.mux.Handle("/mcp", (&mcpsrv.Server{App: a, OAuth: s.OAuth}).Handler())
 	s.routes()
-	return s.middleware(s.mux), nil
+	return s, s.middleware(s.mux), nil
 }
 
 func (s *Server) loadTemplates() error {
