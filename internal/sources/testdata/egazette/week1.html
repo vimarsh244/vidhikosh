@@ -1,0 +1,683 @@
+
+
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html>
+<head>
+    <title>eGazette-Recent Uploads</title>
+    <meta content="IE=9" http-equiv="X-UA-Compatible" />
+    <link rel="stylesheet" href="css3menu1/style.css" type="text/css" />
+    <link rel="stylesheet" type="text/css" href="Styles/style.css" />
+    <script src="css3menu1/mmenu.js" type="text/javascript"></script>
+    <style type="text/css">
+        .pager span
+        {
+            color: Red;
+            font-weight: bold;
+            font-size: 14pt;
+        }
+    </style>
+    <script type="text/javascript" language="javascript">
+        function isNumberKey(evt) {
+            try {
+                var charCode = (evt.which) ? evt.which : event.keyCode
+                if (charCode > 31 && (charCode < 48 || charCode > 57)) {
+                    alert("Please Enter only Numbers...");
+                    return false;
+                }
+                else {
+                    return true;
+                }
+            }
+            catch (ex) {
+                return false;
+            }
+        }
+    </script>
+</head>
+<body style="background: #F0F8FF url(images/illustration.jpg)" ms_positioning="GridLayout">
+    <form method="post" action="./RecentUploads.aspx?Category=7" id="Form1">
+<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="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" />
+
+
+<script src="/ScriptResource.axd?d=952frTb56PVLihQJEl6DpaYtohr32nech_e5feVWNeTZZ93YWmM_B3yd_pXyDmotvSo3Hcfl89kpFOKoFeSKTmMOKFf9mAEfbq93wDdDy78veBoOlHIOhcpTIl8zXmT4s1bndtiGx2uR6xg_xm73rf736_th6ao6uzipzGic8yY1&amp;t=5c0e0825" type="text/javascript"></script>
+<input type="hidden" name="__VIEWSTATEGENERATOR" id="__VIEWSTATEGENERATOR" value="20AF9FD9" />
+<input type="hidden" name="__VIEWSTATEENCRYPTED" id="__VIEWSTATEENCRYPTED" value="" />
+<input type="hidden" name="__EVENTVALIDATION" id="__EVENTVALIDATION" value="iAydYdQbUGNStMozui6BDcJF8VaqfCSAnra1Y4omXY27i++jwbIAiZ/T3yxCanktmPX+kzg3oFmP40nkdrdGI6QmJbuAz+t1NMGMj83cFDd57nrN8m8QFWnOQT/QUZ1diZvoCnXWLgkiEuv5yRKXcoa2QRNH6eZ5LdACVhY0rBUjTv59c1Gr/a8JhagH9dtoEWCE3d8qbIKBGGovXNg5wg3ggPGez91FUNlQ1HEW9dh5S0K397E3X4FHuLHjBDecJoPN3LBdel78MkD88vl6egblh19f+s5Z5KKJuAhl0ds6e9RfT5GqAR+P1HbOnyTyK+5tCzizzR2Rp1dRXRSIuNuP/5WvcdvU2TGo7NKUbv3c2XkKZsFVRCMa3dGl/qqx3ZpGOXMhxooDlqLRKjTDRvyuNSRRHJrW3PyrglB6wKc9DhT3aZWKjPI1Sw5JQ/tHiZHgedCt54oemwcZI+mdkMZ7TCr9j++yI9n7WWnrQKZRWvEQ9p1Qrk344w+TYtvjwQbmySF/Q3N+HjqwhMisjFFHWKVJKiyOBxf0HFJMRtovCMjebFQyeJSSs8Hj25u4j/egkGB2QdxI4hYM+UDErQOOEt+01ZZ0HXsm5bWwD1eX7i6I5QI6txeoYvhckkMt0zSEX07A/JhXxBptt0E2NMdbm8d+9+5LAnlS4NwbQ3i5vUyxBQTA9jyNPhD4xG730rYrTnjUeIqm7385XoYMM0Nd2r+Vc6tNSmhBeGJ1MJk=" />
+    <div style="margin: 0 auto; background: #7D7D7D; background-image: url('css3menu1/mainbk7 (3).jpg');
+        background-repeat: repeat; width: 100%;">
+        <table style="margin: 0 auto; width: 100%; border-radius: 1.6em 1.6em; -moz-border-radius: 1.6em 1em;
+            -webkit-border-radius: 1.6em 1em" align="center">
+	<tr>
+		<td width="2%">
+                </td>
+		<td align="left" width="8%">
+                    <img src="images/HEADER1.png" height="100PX" alt="" />
+                </td>
+		<td align="left" width="25%" style="font-size: small; color: #FFFFFF;">
+                    <strong><span>Directorate of Printing<br />
+                        Department of Publication<br />
+                        M/o Housing and Urban Affairs<br />
+                        Government of India</span></strong><br />
+                </td>
+		<td align="center">
+                    <img src="images/gaz.png" alt="" />
+                </td>
+		<td align="right" width="33%">
+                    <img src="images/eglogofinal.png" id="Img1" />
+                </td>
+		<td width="2%">
+                </td>
+	</tr>
+</table>
+
+    </div>
+    
+    <center>
+        <input name="hidden1" type="hidden" id="hidden1" style="width: 10px" value="e694e9e47eec07eba6ab44fb09549f37" />
+        <div id="Div_Menu" style="margin: 0 auto; background: #; width: 98%;
+            border-radius: 1.6em 1.6em; -moz-border-radius: 1.6em 1em; -webkit-border-radius: 1.6em 1em">
+            <ul id="css3menu1" class="topmenu" style="width: 100%; background-color: #F0F8FF;">
+                <li class="topmenu"><a class="pressed" href="Default.aspx" style="height: 20px; line-height: 20px;">
+                    <img src="css3menu1/home2.png" alt="" />
+                    Home </a></li>
+            </ul>
+        </div>
+        <br />
+        <br />
+        <div id="Gazette_Status" align="center" style="width: 98%; border-style: solid;
+            border-color: dimgray; border-radius: 15px 15px 15px 15px;">
+            <table id="tbl_RecentGazette" align="center" width="100%" border="0" cellspacing="0" cellpadding="10">
+	<tr>
+		<td align="center" style="border-radius: 14px 14px 0px 0px; width: 100%" bgcolor="LightBlue">
+                        <span id="lbl_Heading"><b><font color="Black">Recent Gazette(s) - Weekly</font></b></span>
+                    </td>
+	</tr>
+</table>
+
+            <br />
+            <br />
+            <table id="tbl_Gazette" align="center" width="100%" border="0">
+	<tr id="tr_result">
+		<td align="left" style="width: 50%;">
+                        <span id="lbl_Result"><b>Total No. of Gazettes : 100</b></span>
+                    </td>
+		<td align="right" style="width: 50%;">
+                        <input type="image" name="imgPrintS" id="imgPrintS" title="Print Standard Report" src="images/Print_New.png" />&nbsp;&nbsp;
+                        <input type="image" name="imgPrintD" id="imgPrintD" title="Print Detailed Report" src="images/Print.png" />
+                    </td>
+	</tr>
+	<tr>
+		<td align="center" colspan="2">
+                        <div>
+			<table cellspacing="0" cellpadding="4" rules="all" AlternatingItemStyle-BackColor="LightBlue" border="1" id="gvGazetteList" width="100%">
+				<tr align="center" valign="top" bgcolor="LightBlue">
+					<th align="center" scope="col" width="5%"><font size="2"><b>S. No.</b></font></th><th align="left" scope="col" width="12%" nowrap="nowrap"><font size="2"><b>Ministry / Organization</b></font></th><th align="left" scope="col" width="10%" nowrap="nowrap"><font size="2"><b>Department</b></font></th><th align="left" scope="col" width="10%" nowrap="nowrap"><font size="2"><b>Office</b></font></th><th align="left" scope="col" nowrap="nowrap"><font size="2"><b>Subject</b></font></th><th scope="col" width="6%" nowrap="nowrap"><font size="2"><b>Part & Section</b></font></th><th scope="col" width="8%" nowrap="nowrap"><font size="2"><b>Issue Date</b></font></th><th scope="col" width="8%" nowrap="nowrap"><font size="2"><b>Publish Date</b></font></th><th scope="col" width="8%" nowrap="nowrap"><font size="2"><b>Gazette ID</b></font></th><th scope="col" width="6%" nowrap="nowrap"><font size="2"><b>Download</b></font></th>
+				</tr><tr align="center">
+					<td align="right">
+                                        1.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_0"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_0"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_0"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_0"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_0"><font color="Black">Part II-Section 3-Sub-Section (i)</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_0"><font color="Black">14-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_0"><font color="Black">01-Dec-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_0"><font color="Black">CG-DL-W-01122026-278337</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl02$imgbtndownload" id="gvGazetteList_imgbtndownload_0" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_0"><font face="Calibri" size="3">1.92 MB</font></span>
+                                    </td>
+				</tr><tr align="center" bgcolor="LightGrey">
+					<td align="right">
+                                        2.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_1"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_1"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_1"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_1"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_1"><font color="Black">Part II-Section 3-Sub-Section (i)</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_1"><font color="Black">07-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_1"><font color="Black">01-Dec-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_1"><font color="Black">CG-DL-W-01122026-278336</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl03$imgbtndownload" id="gvGazetteList_imgbtndownload_1" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_1"><font face="Calibri" size="3">2.92 MB</font></span>
+                                    </td>
+				</tr><tr align="center">
+					<td align="right">
+                                        3.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_2"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_2"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_2"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_2"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_2"><font color="Black">Part IV</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_2"><font color="Black">28-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_2"><font color="Black">28-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_2"><font color="Black">CG-DL-W-28112026-278254</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl04$imgbtndownload" id="gvGazetteList_imgbtndownload_2" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_2"><font face="Calibri" size="3">1.95 MB</font></span>
+                                    </td>
+				</tr><tr align="center" bgcolor="LightGrey">
+					<td align="right">
+                                        4.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_3"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_3"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_3"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_3"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_3"><font color="Black">Part III-Section 1</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_3"><font color="Black">28-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_3"><font color="Black">28-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_3"><font color="Black">CG-DL-W-28112026-278242</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl05$imgbtndownload" id="gvGazetteList_imgbtndownload_3" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_3"><font face="Calibri" size="3">1.49 MB</font></span>
+                                    </td>
+				</tr><tr align="center">
+					<td align="right">
+                                        5.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_4"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_4"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_4"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_4"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_4"><font color="Black">Part I-Section 4</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_4"><font color="Black">28-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_4"><font color="Black">28-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_4"><font color="Black">CG-DL-W-28112026-278241</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl06$imgbtndownload" id="gvGazetteList_imgbtndownload_4" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_4"><font face="Calibri" size="3">1.74 MB</font></span>
+                                    </td>
+				</tr><tr align="center" bgcolor="LightGrey">
+					<td align="right">
+                                        6.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_5"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_5"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_5"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_5"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_5"><font color="Black">Part I-Section 2</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_5"><font color="Black">28-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_5"><font color="Black">28-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_5"><font color="Black">CG-DL-W-28112026-278240</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl07$imgbtndownload" id="gvGazetteList_imgbtndownload_5" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_5"><font face="Calibri" size="3">0.78 MB</font></span>
+                                    </td>
+				</tr><tr align="center">
+					<td align="right">
+                                        7.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_6"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_6"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_6"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_6"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_6"><font color="Black">Part I-Section 1</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_6"><font color="Black">28-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_6"><font color="Black">28-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_6"><font color="Black">CG-DL-W-28112026-278239</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl08$imgbtndownload" id="gvGazetteList_imgbtndownload_6" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_6"><font face="Calibri" size="3">0.34 MB</font></span>
+                                    </td>
+				</tr><tr align="center" bgcolor="LightGrey">
+					<td align="right">
+                                        8.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_7"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_7"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_7"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_7"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_7"><font color="Black">Part IV</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_7"><font color="Black">21-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_7"><font color="Black">21-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_7"><font color="Black">CG-DL-W-21112026-278104</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl09$imgbtndownload" id="gvGazetteList_imgbtndownload_7" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_7"><font face="Calibri" size="3">2.12 MB</font></span>
+                                    </td>
+				</tr><tr align="center">
+					<td align="right">
+                                        9.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_8"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_8"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_8"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_8"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_8"><font color="Black">Part III-Section 1</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_8"><font color="Black">21-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_8"><font color="Black">21-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_8"><font color="Black">CG-DL-W-21112026-278103</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl10$imgbtndownload" id="gvGazetteList_imgbtndownload_8" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_8"><font face="Calibri" size="3">1.17 MB</font></span>
+                                    </td>
+				</tr><tr align="center" bgcolor="LightGrey">
+					<td align="right">
+                                        10.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_9"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_9"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_9"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_9"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_9"><font color="Black">Part I-Section 2</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_9"><font color="Black">21-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_9"><font color="Black">21-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_9"><font color="Black">CG-DL-W-21112026-278102</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl11$imgbtndownload" id="gvGazetteList_imgbtndownload_9" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_9"><font face="Calibri" size="3">0.77 MB</font></span>
+                                    </td>
+				</tr><tr align="center">
+					<td align="right">
+                                        11.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_10"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_10"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_10"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_10"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_10"><font color="Black">Part I-Section 1</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_10"><font color="Black">21-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_10"><font color="Black">21-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_10"><font color="Black">CG-DL-W-21112026-278101</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl12$imgbtndownload" id="gvGazetteList_imgbtndownload_10" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_10"><font face="Calibri" size="3">0.34 MB</font></span>
+                                    </td>
+				</tr><tr align="center" bgcolor="LightGrey">
+					<td align="right">
+                                        12.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_11"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_11"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_11"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_11"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_11"><font color="Black">Part II-Section 1</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_11"><font color="Black">05-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_11"><font color="Black">18-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_11"><font color="Black">SG-DL-W-18112026-277992</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl13$imgbtndownload" id="gvGazetteList_imgbtndownload_11" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_11"><font face="Calibri" size="3">0.79 MB</font></span>
+                                    </td>
+				</tr><tr align="center">
+					<td align="right">
+                                        13.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_12"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_12"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_12"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_12"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_12"><font color="Black">Part II-Section 3-Sub-Section (iii)</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_12"><font color="Black">31-Oct-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_12"><font color="Black">16-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_12"><font color="Black">CG-DL-W-16112026-277933</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl14$imgbtndownload" id="gvGazetteList_imgbtndownload_12" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_12"><font face="Calibri" size="3">2.58 MB</font></span>
+                                    </td>
+				</tr><tr align="center" bgcolor="LightGrey">
+					<td align="right">
+                                        14.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_13"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_13"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_13"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_13"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_13"><font color="Black">Part II-Section 4</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_13"><font color="Black">31-Oct-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_13"><font color="Black">16-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_13"><font color="Black">CG-DL-W-16112026-277932</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl15$imgbtndownload" id="gvGazetteList_imgbtndownload_13" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_13"><font face="Calibri" size="3">1.74 MB</font></span>
+                                    </td>
+				</tr><tr align="center">
+					<td align="right">
+                                        15.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_14"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_14"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_14"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_14"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_14"><font color="Black">Part IV</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_14"><font color="Black">14-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_14"><font color="Black">14-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_14"><font color="Black">CG-DL-W-14112026-277907</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl16$imgbtndownload" id="gvGazetteList_imgbtndownload_14" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_14"><font face="Calibri" size="3">1.38 MB</font></span>
+                                    </td>
+				</tr><tr align="center" bgcolor="LightGrey">
+					<td align="right">
+                                        16.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_15"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_15"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_15"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_15"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_15"><font color="Black">Part III-Section 1</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_15"><font color="Black">14-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_15"><font color="Black">14-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_15"><font color="Black">CG-DL-W-14112026-277906</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl17$imgbtndownload" id="gvGazetteList_imgbtndownload_15" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_15"><font face="Calibri" size="3">2.58 MB</font></span>
+                                    </td>
+				</tr><tr align="center">
+					<td align="right">
+                                        17.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_16"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_16"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_16"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_16"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_16"><font color="Black">Part I-Section 2</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_16"><font color="Black">14-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_16"><font color="Black">14-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_16"><font color="Black">CG-DL-W-14112026-277905</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl18$imgbtndownload" id="gvGazetteList_imgbtndownload_16" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_16"><font face="Calibri" size="3">0.81 MB</font></span>
+                                    </td>
+				</tr><tr align="center" bgcolor="LightGrey">
+					<td align="right">
+                                        18.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_17"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_17"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_17"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_17"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_17"><font color="Black">Part I-Section 1</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_17"><font color="Black">14-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_17"><font color="Black">14-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_17"><font color="Black">CG-DL-W-14112026-277904</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl19$imgbtndownload" id="gvGazetteList_imgbtndownload_17" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_17"><font face="Calibri" size="3">0.35 MB</font></span>
+                                    </td>
+				</tr><tr align="center">
+					<td align="right">
+                                        19.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_18"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_18"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_18"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_18"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_18"><font color="Black">Part II-Section 3-Sub-Section (ii)</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_18"><font color="Black">10-Oct-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_18"><font color="Black">13-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_18"><font color="Black">CG-DL-W-13112026-277878</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl20$imgbtndownload" id="gvGazetteList_imgbtndownload_18" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_18"><font face="Calibri" size="3">2.65 MB</font></span>
+                                    </td>
+				</tr><tr align="center" bgcolor="LightGrey">
+					<td align="right">
+                                        20.&nbsp;
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Ministry_19"><font color="Black">This Gazette may contains Multiple Ministry / Organization</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Department_19"><font color="Black">This Gazette may contains Multiple Departments</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Office_19"><font color="Black">This Gazette may contains Multiple Offices</font></span>
+                                    </td><td align="left">
+                                        <span id="gvGazetteList_lbl_Subject_19"><font color="Black">This Gazette may contains Multiple Subjects</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PartSection_19"><font color="Black">Part IV</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_IssueDate_19"><font color="Black">07-Nov-2026</font></span>
+                                        
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_PublishDate_19"><font color="Black">07-Nov-2026</font></span>
+                                    </td><td>
+                                        <span id="gvGazetteList_lbl_UGID_19"><font color="Black">CG-DL-W-07112026-277776</font></span>
+                                        
+                                        
+                                    </td><td align="left">
+                                        
+                                        <input type="image" name="gvGazetteList$ctl21$imgbtndownload" id="gvGazetteList_imgbtndownload_19" src="images/pdf_icon.png" />
+                                        <span id="gvGazetteList_lbl_FileSize_19"><font face="Calibri" size="3">1.76 MB</font></span>
+                                    </td>
+				</tr><tr class="pager" align="center" bgcolor="LightBlue">
+					<td colspan="10"><font color="Blue"><table>
+						<tr>
+							<td><font color="Blue"><span>1</span></font></td><td><font color="Blue"><a href="javascript:__doPostBack(&#39;gvGazetteList&#39;,&#39;Page$2&#39;)"><font color="Blue">2</font></a></font></td><td><font color="Blue"><a href="javascript:__doPostBack(&#39;gvGazetteList&#39;,&#39;Page$3&#39;)"><font color="Blue">3</font></a></font></td><td><font color="Blue"><a href="javascript:__doPostBack(&#39;gvGazetteList&#39;,&#39;Page$4&#39;)"><font color="Blue">4</font></a></font></td><td><font color="Blue"><a href="javascript:__doPostBack(&#39;gvGazetteList&#39;,&#39;Page$5&#39;)"><font color="Blue">5</font></a></font></td>
+						</tr>
+					</table></font></td>
+				</tr>
+			</table>
+		</div>
+                    </td>
+	</tr>
+	<tr id="trPageNo">
+		<td align="center" valign="middle" colspan="2">
+                        <br />
+                        <span>Page Number</span>&nbsp;&nbsp;
+                        <input name="txtPageNo" type="text" id="txtPageNo" autocomplete="off" onkeypress="return isNumberKey(event)" style="text-align: center;" />&nbsp;&nbsp;&nbsp;&nbsp;
+                        <a id="lnkGO" href="javascript:__doPostBack(&#39;lnkGO&#39;,&#39;&#39;)"><font color="Blue">Go</font></a>
+                    </td>
+	</tr>
+</table>
+
+            <br />
+        </div>
+        <br />
+        <br />
+    </center>
+    </form>
+</body>
+</html>
