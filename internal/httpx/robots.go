@@ -140,7 +140,7 @@ func (c *Client) robotsFor(ctx context.Context, u *url.URL) robots {
 		return robots{deny: true}
 	}
 	req.Header.Set("User-Agent", c.ua)
-	res, err := c.raw(u.Hostname()).RoundTrip(req)
+	res, err := c.send(req)
 	switch {
 	case err != nil:
 		if ctx.Err() != nil {

@@ -18,6 +18,7 @@ import (
 	"github.com/vimarsh244/vidhikosh/internal/jobs"
 	"github.com/vimarsh244/vidhikosh/internal/library"
 	"github.com/vimarsh244/vidhikosh/internal/model"
+	"github.com/vimarsh244/vidhikosh/internal/secret"
 	"github.com/vimarsh244/vidhikosh/internal/settings"
 	"github.com/vimarsh244/vidhikosh/internal/sources"
 )
@@ -259,6 +260,9 @@ func (r *Runner) discover(ctx context.Context, key string) error {
 		if err == nil {
 			g.Added = 0
 		}
+	} else if ps, ok := src.(sources.ProvisionSource); ok {
+		g.Found, g.Added, err = r.provisions(ctx, ps, row)
+		next = row.Cursor
 	} else {
 		next, err = src.Discover(ctx, r.Env(row), row.Cursor, func(it sources.Item) error { return g.Emit(ctx, it) })
 	}
@@ -334,6 +338,41 @@ func (r *Runner) tables(ctx context.Context, tb sources.Tables, row Row) (int, e
 		}
 		return nil
 	})
+}
+
+// provisions stores the text of Acts, keeping a version when it changes.
+func (r *Runner) provisions(ctx context.Context, ps sources.ProvisionSource, row Row) (found, changed int, err error) {
+	acts := map[string]int64{}
+	today := time.Now().In(r.Settings.Location()).Format("2006-01-02")
+	err = ps.LoadProvisions(ctx, r.Env(row), func(a sources.ActText, p sources.Provision) error {
+		found++
+		return r.DB.Write(ctx, func(tx *sql.Tx) error {
+			id := acts[a.Slug]
+			if id == 0 {
+				if err := tx.QueryRowContext(ctx, `INSERT INTO acts(slug,title,short,law,kind,url,updated_at) VALUES(?,?,?,?,?,?,?)
+					ON CONFLICT(slug) DO UPDATE SET title=excluded.title, short=excluded.short, url=excluded.url, updated_at=excluded.updated_at RETURNING id`, a.Slug, a.Title, a.Short, a.Law, a.Kind, a.URL, time.Now().Unix()).Scan(&id); err != nil {
+					return err
+				}
+				acts[a.Slug] = id
+			}
+			var pid int64
+			if err := tx.QueryRowContext(ctx, `INSERT INTO provisions(act_id,number,heading,chapter,position) VALUES(?,?,?,?,?)
+				ON CONFLICT(act_id,number) DO UPDATE SET heading=excluded.heading, chapter=excluded.chapter, position=excluded.position RETURNING id`, id, p.Number, p.Heading, p.Chapter, p.Position).Scan(&pid); err != nil {
+				return err
+			}
+			h := secret.Hash(p.Body)
+			res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO provision_versions(provision_id,body,hash,seen_on) VALUES(?,?,?,?)`, pid, p.Body, h, today)
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n > 0 {
+				changed++
+			}
+			_, err = tx.ExecContext(ctx, `UPDATE provisions SET current_version=(SELECT id FROM provision_versions WHERE provision_id=? AND hash=?) WHERE id=?`, pid, h, pid)
+			return err
+		})
+	})
+	return found, changed, err
 }
 
 func (r *Runner) backfill(ctx context.Context, key string) error {

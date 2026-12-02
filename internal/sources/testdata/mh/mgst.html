@@ -1,0 +1,2099 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>MAHAGST</title>
+    <link rel="shortcut icon" type="image/ico" href="https://www.mahagst.gov.in/public/frontfiles/images/favicon.png">
+    <link rel="stylesheet" href="https://www.mahagst.gov.in/public/web-portal/css/css-bootstrap.min.css" />
+    <link rel="stylesheet" href="https://www.mahagst.gov.in/public/assets/icomoon/style.css" />
+    <link rel="stylesheet" href="https://www.mahagst.gov.in/public/web-portal/slick/slick.css" />
+    <link rel="stylesheet" href="https://www.mahagst.gov.in/public/web-portal/css/css-style.css/" />
+    <!-- <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/jquery-confirm/3.3.4/jquery-confirm.min.css"> -->
+    <link rel="stylesheet" href="https://www.mahagst.gov.in/public/web-portal/css/jquery-confirm.min.css">
+    <!-- <script src="https://cdn.jsdelivr.net/npm/chart.js"></script> -->
+    <script src="https://www.mahagst.gov.in/public/web-portal/js/chart.js"></script>
+
+            <script>
+    window.navBackUrl = "https:\/\/www.mahagst.gov.in";
+
+    window.goBack = function () {
+        window.location.href = window.navBackUrl;
+    };
+
+    (function () {
+        try {
+            var native = window.history.back.bind(window.history);
+            var nativeGo = window.history.go.bind(window.history);
+
+            Object.defineProperty(window.history, 'back', {
+                configurable: true,
+                writable: true,
+                value: window.goBack,
+            });
+
+            Object.defineProperty(window.history, 'go', {
+                configurable: true,
+                writable: true,
+                value: function (delta) {
+                    if (delta === -1) {
+                        window.goBack();
+                        return;
+                    }
+
+                    return nativeGo(delta);
+                },
+            });
+
+            window.historyBackNative = native;
+        } catch (e) {
+        }
+    })();
+</script>
+</head>
+
+<body>
+    <style>
+    .shivaji-logo {
+        width: auto;
+        max-width: none;
+        flex-shrink: 0;
+    }
+
+    .header-upper .navigation {
+        display: flex;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        padding-left: 4em;
+        justify-content: flex-start;
+        gap: 12px;
+    }
+</style>
+
+<header class="main-header header-style-one">
+    <div class="header-top bg-white w-100" style="width:100%;">
+        <div class="auto-container" style="background-color: #fff; width:100%;">
+            <div class="inner-container clearfix d-flex flex-wrap justify-content-between align-items-center w-100" style="width:100%;">
+
+                <!-- Hamburger button visible only on small screens -->
+                <!-- <button class="navbar-toggler d-lg-none" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#headerMenu">
+                    <span class="navbar-toggler-icon"></span>
+                </button> -->
+
+                <!-- Collapsible content -->
+                <div class="collapse d-lg-flex flex-wrap w-100 justify-content-between align-items-center row" id="headerMenu" style="width:100%;">
+
+                    <!-- Left Side -->
+                    <div class="top-left flex-grow-1 col-xxl-6 col-xl-12">
+                        <ul class="info-list list-unstyled d-flex flex-wrap align-items-center mb-0 w-100 justify-content-between">
+                            <li>
+                                <form class="d-flex search-box"
+                                    role="search"
+                                    method="GET"
+                                    action="https://www.mahagst.gov.in/mr/search">
+
+                                    <div class="input-group">
+                                        <input
+                                            class="form-control pri-form border-start-0"
+                                            type="search"
+                                            name="search"
+                                            value=""
+                                            placeholder="शोधा"
+                                            required>
+
+                                        <button type="submit" class="btn border bg-white">
+                                            <i class="priya-search text-dark"></i>
+                                        </button>
+                                    </div>
+                                </form>
+                            </li>
+                             <li>
+                                 <a  href="javascript:void(0)" 
+                                    class="languageAlterCls text-icon text-danger"  data-lang="mr" >मराठी /</a>  
+                                <a  href="javascript:void(0)" 
+                                    class="languageAlterCls text-icon "  data-lang="en"> English</a>
+                             </li> 
+                            <li><a href="#SkipContent" class="text-icon">Skip to Main</a></li>
+                            <!--                             <li><a href="https://www.facebook.com/mahagstd/">
+                                                                  <img src="https://www.mahagst.gov.in/public/uploads/socialmedias/1760225139facebook.png" class="social-logo" />    
+                                                            </a></li>
+                             -->
+                            <li><a href="https://www.facebook.com/mahagstd/">
+                                <img src="https://www.mahagst.gov.in/public/web-portal/images/facebook.png" class="social-logo">
+                            </a></li>
+
+                            <!-- <li><a href="#" class="text-icon">Access Reader</a></li> -->
+                        </ul>
+                    </div>
+                    <!-- Right Side -->
+                    <div class="top-right flex-shrink-0 col-xxl-6 col-xl-12">
+                        <ul class="info-list list-unstyled d-flex flex-wrap align-items-center mb-0 w-100 justify-content-between">
+                            <li>
+                                <i class="ico-box font priya-font-plus"></i>
+                                <i class="ico-box font priya-font-normal"></i>
+                                <i class="ico-box font priya-font-minus"></i>
+                                <i class="ico-box bg-dark" onclick="setTheme('dark')"></i>
+                                <i class="ico-box bg-white" onclick="setTheme('light')"></i>
+                                <i class="ico-box priya-rotate-left clr" title="Reset Color Theme"></i>
+                            </li>
+                            <li>
+                                <a href="https://www.mahagst.gov.in/mr/lms" class="text-icon">
+                                    Help
+                                    <img src="https://www.mahagst.gov.in/public/web-portal/images/question.png" class="header-icons">
+                                </a>
+                            </li>
+                            <li class="employee-conner-style"><a href="https://www.mahagst.gov.in/employee-corner-login" class="text-icon">Employee Corner<img src="https://www.mahagst.gov.in/public/web-portal/images/man.png"
+                                        class="header-icons"></a></li>
+                            <li><a href="https://www.mahagst.gov.in/mr/rti-faqs" class="text-icon">FAQ<img src="https://www.mahagst.gov.in/public/web-portal/images/help.png"
+                                        class="header-icons"></a></li>
+                            <li><a href="https://www.mahagst.gov.in/mr/sitemap" class="text-icon">Sitemap<img src="https://www.mahagst.gov.in/public/web-portal/images/sitemap.png"
+                                        class="header-icons"></a></li>
+                        </ul>
+                    </div>
+
+                </div>  
+            </div>
+        </div>
+    </div>
+
+    <div class="header2">
+        <!-- <h6>Important Updates:</h6><p> Jurisdiction Update from 10th Dec-2024 to 31st March 2025  --- Periodicity of the PTRC dealer for F.Y. 2025-26 is available in "What's New" section.--</p> -->
+        <h6>Important Updates:</h6>
+        <div class="marquee w-100">
+            <div class="marquee-text">
+                                                          <a class="fs-10 text-white" target="blank" href="https://www.mahagst.gov.in/public/uploads/notifications/17948140526afab064277acUSER MANUAL ONLINE APPEAL APPLICATION VAT AND CST ACT.pdf">*** VAT व CST अंतर्गत व्यापाऱ्यांना आता ऑनलाइन प्रथम अपील दाखल करता येणार आहे. अधिक माहितीसाठी Trade Circular व User Manual पाहावे. ***</a>
+                                                          
+                    <a class="fs-10 text-white" href="https://www.mahagst.gov.in/mr/notifications">***दक्षता जनजागृती सप्ताह दि. 26.10.2026 ते दि. 01.11.2026.- “समृध्दीसाठी सत्यनिष्ठा. ***</a>
+                                                          
+                    <a class="fs-10 text-white" href="https://www.mahagst.gov.in/mr/notifications">*** व्यवसाय कर (PT) अधिनियमांतर्गत नोंदणी रद्द झालेल्या व्यापाऱ्यांसाठी TIN साठी पुनः अर्ज करण्याची सुविधा आता उपलब्ध आहे. ***</a>
+                                                                             <a class="fs-10 text-white" target="blank" href="https://www.mahagst.gov.in/public/uploads/notifications/17884439196a997d0f0b2daPT Cancellation User Manual.pdf">*** Cancellation application for Registration under PT Act is now Available ***</a>
+                                                          
+                    <a class="fs-10 text-white" href="https://www.mahagst.gov.in/mr/notifications">*** व्यापाऱ्यांना आता MVAT व CST अधिनियमांतर्गत नोंदणी दाखला दुरुस्ती (Amendment) तसेच नोंदणी दाखला रद्द (Cancellation) करण्यासाठी अर्ज करता येईल. सविस्तर कार्यपद्धतीसाठी कृपया मार्गदर्शिका व कार्यपद्धती (Manuals and Procedure) पृष्ठावरील वापरकर्ता मार्गदर्शिका (User Manual) आणि मानक कार्यपद्धती (SOP) यांचा संदर्भ घ्यावा. ***</a>
+                                                                             <a class="fs-10 text-white" target="blank" href="https://www.mahagst.gov.in/public/uploads/notifications/17790976246a0ae01889eabMVAT_CST_PERIODICITY_2026-27.xlsx">*** MVAT_CST return filing periodicity for F.Y.-2026-27 is available in ‘Whats New’ section  ***</a>
+                                                                             <a class="fs-10 text-white" target="blank" href="https://www.mahagst.gov.in/public/uploads/notifications/177606869669dca8584ad36PTRC_PERIODICITY_FOR_2026-27.xlsx">*** PTRC return filing periodicity for F.Y.-2026-27 is now available in ‘Whats New’ section ***</a>
+                                                                             <a class="fs-10 text-white" target="blank" href="https://www.mahagst.gov.in/public/uploads/notifications/177384084369baa9cba19ecHelpdesk Module - User Manual.pdf">*** Helpdesk Service Request - User Manual ***</a>
+                                                                             <a class="fs-10 text-white" target="blank" href="https://www.mahagst.gov.in/public/uploads/notifications/17706424076989dbe7a436be-CST Declartions - User Manual.pdf">*** e-CST Declaration now available (Download Manual) ***</a>
+                                                                             <a class="fs-10 text-white" target="blank" href="https://www.mahagst.gov.in/public/uploads/notifications/17823054786a3bd2c6c8b51Refund User Manual.pdf">***   Refund Facility is available for dealers from 03.02.2026   ***</a>
+                                                                             <a class="fs-10 text-white" target="blank" href="https://www.mahagst.gov.in/public/uploads/notifications/177305683769aeb34581a0bPT_Reset_Password and Update Mobile No,EMail ID - User Manual.pdf">*** PT Reset Password User Manual ***</a>
+                                                                             <a class="fs-10 text-white" target="blank" href="https://www.mahagst.gov.in/public/uploads/notifications/176484557369316805c7988Appointment of retired Assistant Commissioner of State Tax Group A and equivalent Group A officers (pay scale below S 25) on contractual basis.pdf">***    सेवानिवृत्त राज्यकर सहायक आयुक्त गट-अ व समकक्ष गट-अ अधिकारी (वेतनस्तर एस-25 पेक्षा कमी) यांची करारपद्धतीने नियुक्ती    ***</a>
+                                                                             <a class="fs-10 text-white" target="blank" href="https://www.mahagst.gov.in/public/uploads/notifications/17663891486948f59c9e02bReset_Password and Update Mobile No,Mail ID - User Manual.pdf">*** Reset Password User Manual ***</a>
+                                                </div>
+        </div>
+    </div>
+        <div class="custom-top-header container-fluid px-3">
+        <div class="row align-items-center overflow-hidden w-100">
+            <div class="col-lg-4 col-sm-10">
+                <div class="row">
+                    <div class="col-lg-3 col-sm-3 d-none d-sm-flex align-items-center ps-5">
+                        <a class="d-flex align-items-center" href="https://www.mahagst.gov.in">
+                            <img src="https://www.mahagst.gov.in/public/web-portal/images/shivajimaharaj.png"
+                                alt="Shivaji Maharaj"
+                                class="dept-logo justify-content-end shivaji-logo" style="height:120px; object-fit: contain;"/>
+                        </a>
+                    </div>
+                    <div class="col-lg-9 col-sm-10 d-flex align-items-center justify-content-center">
+                        <div class="dept-text">
+                            <!--                             <div class="line1" >वस्तू व सेवा कर विभाग </div>
+                                                        <div class="line2" style=text-align:center;> महाराष्ट्र शासन </div>
+                                                        <div class="line3" > कर भरा, राष्ट्र घडवा</div>
+                             -->
+                            <div class="line1" style="text-align:center;">वस्तू व सेवा कर विभाग</div>
+                            <div class="line2" style="text-align:center;">महाराष्ट्र शासन</div>
+                            <div class="line3">कर भरा, राष्ट्र घडवा</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-2 col-sm-2 d-flex justify-content-center align-items-center">
+                <!--                     <img src="https://www.mahagst.gov.in/public/uploads/sitesettings/1759912108_68e620ac6de397.87775974departmentlogo.png" alt="1759912108_68e620ac6de397.87775974departmentlogo.png" class="dept-logo" />
+                 -->
+                <!-- <img src="https://www.mahagst.gov.in/public/web-portal/images/goi(5).png" alt="Department Logo" class="dept-logo " /> -->
+                <img src="https://www.mahagst.gov.in/public/web-portal/images/GOI_Emblem.png" alt="National Emblem" class="dept-logo " />
+            </div>
+            <div class="col-lg-6 col-sm-12">
+                <div class="row">
+                    <div class="col-lg-9 col-sm-8">
+                        <!--                             <img src="https://www.mahagst.gov.in/public/uploads/homebanners/5396431771248576_Shri.-removebg-preview.png" 
+                            alt="6925021771248576_Hon_ble-removebg-preview.png" 
+                            class="ministers-banner" />
+                         -->
+                        <img src="https://www.mahagst.gov.in/public/web-portal/images/Banner_Ministers_Marathi.png"
+                        alt="Banner" class="ministers-banner">
+                    </div>
+                    <div class="col-lg-3 col-sm-4 d-none d-sm-flex justify-content-end align-items-center">
+                        <img src="https://www.mahagst.gov.in/public/web-portal/images/dept-logo.png" alt="Department Logo" class="dept-logo"
+                            style="object-fit: contain;" />
+                    </div>
+                </div>
+                <!-- <img src="https://www.mahagst.gov.in/public/web-portal/images/gst.png" alt="Department Logo" class="dept-logo" /> -->
+            </div>
+        </div>
+    </div>
+
+    <div class="header-upper">
+        <div class="auto-container clearfix d-flex justify-content-start">
+            <!-- <div class="col-md-1 d-flex align-items-center justify-content-center">
+                <div class="timer text-center" id="time"></div>
+            </div> -->
+
+            <div class="col-md-11 nav-outer clearfix d-flex justify-content-start">
+                <div class="mobile-nav-toggler">
+                    <span class="icon flaticon-menu"></span>
+                </div>
+
+                <nav class="main-menu navbar navbar-expand-lg">
+                    <div class="container-fluid p-0">
+                    <!-- Navbar Toggler -->
+                    <button class="navbar-toggler" type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#navbarSupportedContent"
+                            aria-controls="navbarSupportedContent"
+                            aria-expanded="false"
+                            aria-label="Toggle navigation">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+
+                    <!-- Navbar Links -->
+                    <div class="collapse navbar-collapse clearfix" id="navbarSupportedContent">
+                        <ul class="navbar-nav ms-auto navigation clearfix">
+                        <li class="nav-item">
+                            <a href="https://www.mahagst.gov.in" class="nav-link active" style="font-size:14px">
+                            <i class="priya-home"></i> <span>मुख्यपृष्ठ</span>
+                            </a>
+                        </li>
+                        <li class="dropdown"><a href="javascript:void(0)" target="" class=""><span>विभागाविषयी</span></a><ul><li class=""><a href="https://www.mahagst.gov.in/mr/profiles" target="" class=""><span>परिचय</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/vision-and-mission" target="" class=""><span>ध्येय आणि उद्धिष्ट</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/organization-structure" target="" class=""><span>विभागाची संरचना</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/department-at-a-glance" target="" class=""><span>विभागाबद्दल संक्षिप्त माहिती</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/statistics" target="" class=""><span>आकडेवारी</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/budget" target="" class=""><span>अर्थसंकल्प</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/gallery" target="" class=""><span>गॅलरी</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/notifications" target="" class=""><span>महत्वाची माहिती</span></a></li></ul></li><li class="dropdown has-mega-menu"><a href="javascript:void(0)" target="">वस्तू आणि सेवा कर</a><div class="mega-menu"><div class="row"><div class="col-md-3 pt-3"><div class="mega-box"><h4>वस्तू व सेवाकर कायदे</h4><ul><li><a href="https://www.mahagst.gov.in/mr/gst-acts-mgst" target="">महाराष्ट्र वस्तू आणि सेवा कर</a></li><li><a href="https://www.mahagst.gov.in/mr/gst-acts-cgst" target="">केंद्रीय वस्तू आणि सेवा कर</a></li><li><a href="https://www.mahagst.gov.in/mr/gst-acts-igst" target="">एकीकृत वस्तू आणि सेवा कर</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>नियम</h4><ul><li><a href="https://www.mahagst.gov.in/mr/gst-rules-mgst" target="">महाराष्ट्र वस्तू आणि सेवा कर</a></li><li><a href="https://www.mahagst.gov.in/mr/gst-rules-cgst" target="">केंद्रीय वस्तू आणि सेवा कर</a></li><li><a href="https://www.mahagst.gov.in/mr/gst-rules-igst" target="">एकीकृत वस्तू आणि सेवा कर</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>अधिसूचना व शासन निर्णय</h4><ul><li><a href="https://www.mahagst.gov.in/mr/gst-notifications-mgst" target="">महाराष्ट्र वस्तू आणि सेवा कर</a></li><li><a href="https://www.mahagst.gov.in/mr/gst-notifications-cgst" target="">केंद्रीय वस्तू आणि सेवा कर</a></li><li><a href="https://www.mahagst.gov.in/mr/gst-notifications-igst" target="">एकीकृत वस्तू आणि सेवा कर</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>परिपत्रके</h4><ul><li><a href="https://www.mahagst.gov.in/mr/gst-circulars-mgst" target="">महाराष्ट्र वस्तू आणि सेवा कर</a></li><li><a href="https://www.mahagst.gov.in/mr/gst-circulars-cgst" target="">केंद्रीय वस्तू आणि सेवा कर</a></li><li><a href="https://www.mahagst.gov.in/mr/gst-circulars-igst" target="">एकीकृत वस्तू आणि सेवा कर</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>अग्रीम निर्णय</h4><ul><li><a href="https://www.mahagst.gov.in/mr/gst-advance-ruling" target="">अग्रीम निर्णय</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>जीएसटी दर</h4><ul><li><a href="https://www.mahagst.gov.in/mr/gst-rate-schedule" target="">वस्तू आणि सेवा कर दर परिशिष्ट</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>इतर</h4><ul><li><a href="https://www.mahagst.gov.in/mr/gst-manuals-and-procedure" target="">मार्गदर्शिका व कार्यपद्धती</a></li></ul></div></div></div></div></li><li class="dropdown has-mega-menu"><a href="javascript:void(0)" target="">मूल्यवर्धित कर / केंद्रीय विक्री कर</a><div class="mega-menu"><div class="row"><div class="col-md-3 pt-3"><div class="mega-box"><h4>कायदा</h4><ul><li><a href="https://www.mahagst.gov.in/mr/vat-and-cst-acts" target="">VAT  and CST कायदे</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>नियम</h4><ul><li><a href="https://www.mahagst.gov.in/mr/vat-and-cst-rules" target="">व्हॅट आणि सीएसटी नियम</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>दर परिशिष्ट</h4><ul><li><a href="https://www.mahagst.gov.in/mr/vat-and-cst-rate-schedule" target="">व्हॅट आणि सीएसटी दर परिशिष्ट</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>अग्रीम निर्णय</h4><ul><li><a href="https://www.mahagst.gov.in/mr/vat-and-cst-advance-ruling" target="">व्हॅट आणि सीएसटी अग्रीम निर्णय</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>अधिसूचना</h4><ul><li><a href="https://www.mahagst.gov.in/mr/vat-notifications" target="">मूल्यवर्धित कर अधिसूचना</a></li><li><a href="https://www.mahagst.gov.in/mr/vat-gr" target="">मूल्यवर्धित कर शासन निर्णय</a></li><li><a href="https://www.mahagst.gov.in/mr/cst-notifications" target="">केंद्रीय विक्री कर अधिसूचना</a></li><li><a href="https://www.mahagst.gov.in/mr/cst-gr" target="">केंद्रीय विक्री कर शासन निर्णय</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>परिपत्रके</h4><ul><li><a href="https://www.mahagst.gov.in/mr/vat-trade-circulars" target="">मूल्यवर्धित कर परिपत्रके</a></li><li><a href="https://www.mahagst.gov.in/mr/cst-trade-circulars" target="">केंद्रीय विक्री कर परिपत्रके</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>इतर</h4><ul><li><a href="https://www.mahagst.gov.in/mr/vat-and-cst-determination-of-disputed-question" target="">विवादित प्रश्नाचा निर्णय</a></li><li><a href="https://www.mahagst.gov.in/mr/vat-and-cst-forms" target="">नमुने</a></li><li><a href="https://www.mahagst.gov.in/mr/vat-and-cst-acts-judgement" target="">व्हॅट व इतर कायद्यांअंतर्गत न्यायनिर्णय</a></li><li><a href="https://www.mahagst.gov.in/mr/vat-and-cst-acts-schedule" target="">व्हॅट व इतर कायद्यांअंतर्गत परिशिष्टे</a></li></ul></div></div>
+                    <div class="row mt-4">
+                        <div class="col-12">
+                            <div class="text-center">
+                                <a href="https://www.mahagst.gov.in/mr/lms"
+                                class="lms-menu-btn"
+                                style="
+                                        display:inline-flex;
+                                        flex-direction:column;
+                                        align-items:center;
+                                        justify-content:center;
+                                        min-width:290px;
+                                        padding:16px 24px;
+                                        border:3px solid #7dbb52;
+                                        border-radius:18px;
+                                        background:#395723;
+                                        color:#fff;
+                                        text-decoration:none;
+                                ">
+                                    <i class="priya-book"></i>
+                                    <span>MAHAGST Portal<br>Learning Management System (LMS)</span>
+                                    <small>User Manuals • Guide Videos • FAQs</small>
+                                </a>
+                            </div>
+                        </div>
+                    </div></div></div></li><li class="dropdown has-mega-menu"><a href="javascript:void(0)" target="">पीटी (PT) आणि इतर कायदे</a><div class="mega-menu"><div class="row"><div class="col-md-3 pt-3"><div class="mega-box"><h4>कायदा</h4><ul><li><a href="https://www.mahagst.gov.in/mr/pt-acts" target="">व्यवसाय कर व इतर कायदे</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>नियम</h4><ul><li><a href="https://www.mahagst.gov.in/mr/pt-rules" target="">व्यवसाय कर व इतर नियम</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>अधिसूचना</h4><ul><li><a href="https://www.mahagst.gov.in/mr/profession-tax-and-allied-acts-notifications" target="">व्यवसाय कर व इतर कायदे अधिसूचना</a></li><li><a href="https://www.mahagst.gov.in/mr/profession-tax-and-allied-acts-gr" target="">व्यवसाय कर व इतर कायदे शासन निर्णय</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>दर</h4><ul><li><a href="https://www.mahagst.gov.in/mr/profession-tax-and-other-rate-schedule" target="">व्यवसाय कर व इतर कायदे दर परिशिष्ट</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>इतर</h4><ul><li><a href="https://www.mahagst.gov.in/mr/profession-tax-forms" target="">नमुने</a></li></ul></div></div><div class="col-md-3 pt-3"><div class="mega-box"><h4>परिपत्रके</h4><ul><li><a href="https://www.mahagst.gov.in/mr/profession-tax-and-allied-acts-trade-circulars" target="">व्यवसाय कर व इतर कायदे परिपत्रके</a></li></ul></div></div></div></div></li><li class="dropdown"><a href="javascript:void(0)" target="" class=""><span>लोकसेवा हक्क अधिनियम</span></a><ul><li class=""><a href="https://www.mahagst.gov.in/mr/about-rts" target="" class=""><span>लोकसेवा हक्क अधिनियम विषयी</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/rts-act" target="" class=""><span>कायदा</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/rts-rules" target="" class=""><span>नियम</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/list-of-services" target="" class=""><span>अधिसूचित सेवांची यादी</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/notificationgrforms" target="" class=""><span>अधिसूचना / शासन निर्णय / नमुने</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/designated-officer" target="" class=""><span>पदनिर्देशित अधिकारी</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/appellate-authority" target="" class=""><span>अपिलीय प्राधिकारी</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/faqs-information" target="" class=""><span>नेहमीचे प्रश्न/ माहिती</span></a></li></ul></li><li class="dropdown"><a href="javascript:void(0)" target="" class=""><span>माहितीचा अधिकार</span></a><ul><li class=""><a href="https://www.mahagst.gov.in/mr/rti-act" target="" class=""><span>कायदा</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/rti-rules" target="" class=""><span>नियम</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/rti-information" target="" class=""><span>माहिती</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/rti-pio" target="" class=""><span>माहिती अधिकाऱ्यांविषयी</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/rti-appellate-authority" target="" class=""><span>अपिलीय प्राधिकारी</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/rti-faqs" target="" class=""><span>नेहेमीचे प्रश्न (माहितीचा अधिकार)</span></a></li></ul></li><li class="dropdown"><a href="javascript:void(0)" target="" class=""><span>कर दर</span></a><ul><li class=""><a href="https://cbic-gst.gov.in/gst-goods-services-rates.html" target="_blank" class="ext-class"><span>वस्तूंसाठी जीएसटी दर</span></a></li><li class=""><a href="https://cbic-gst.gov.in/gst-goods-services-rates.html" target="_blank" class="ext-class"><span>सेवांसाठी जीएसटी दर</span></a></li><li class=""><a href="https://www.mahagst.gov.in/public/uploads/menufiles/MVAT Schedule Rate English upto 31.03.2025_0.pdf" target="_blank" class=""><span>मूल्यवर्धित कर दर</span></a></li><li class=""><a href="https://www.mahagst.gov.in/public/uploads/menufiles/PT Rate Schedule updated upto 31.03.2025 (1) (1).pdf" target="_blank" class=""><span>व्यावसायिक दर</span></a></li></ul></li><li class=""><a href="https://www.mahagst.gov.in/mr/citizens-charter" target="" class=""><span>नागरिकांची सनद</span></a></li><li class=""><a href="https://www.mahagst.gov.in/mr/contact-us" target="" class=""><span>कार्यालयांची माहिती</span></a></li>                        </ul>
+                    </div>
+                    </div>
+                </nav>
+                </div>
+
+
+        </div>
+    </div>
+</header>    <div class="submit-loader">
+        <div class="spinner"></div>
+        <div class="progressbar"></div>
+        <span>Processing...</span>
+    </div>
+    <div id="SkipContent"></div>
+    
+    <div class="container-fluid1">
+    <div class="row">
+           <!-- Main Content -->
+             <div class="custom-content container col-md-10 ps-5">               
+                
+
+
+    <h1 class="mt-4">GST Circulars MGST</h1>
+
+<hr>
+
+<div class="container my-4">
+
+	<form method="GET" action="">
+		<div class="row mb-3 align-items-end">
+
+            
+            
+			
+			<div class="col-md-3">
+				<label class="form-label fw-bold">
+					<h5>Filter by Year</h5>
+				</label>
+				<select name="year" class="form-control" onchange="this.form.submit()">
+					<option value="">-- Select Year --</option>
+																		<option value="2026" >
+								2026
+							</option>
+																								<option value="2025" >
+								2025
+							</option>
+																								<option value="2024" >
+								2024
+							</option>
+																								<option value="2023" >
+								2023
+							</option>
+																								<option value="2022" >
+								2022
+							</option>
+																								<option value="2021" >
+								2021
+							</option>
+																								<option value="2020" >
+								2020
+							</option>
+																								<option value="2019" >
+								2019
+							</option>
+																								<option value="2018" >
+								2018
+							</option>
+																								<option value="2017" >
+								2017
+							</option>
+																								<option value="2016" >
+								2016
+							</option>
+																										</select>
+			</div>
+
+			
+			<div class="col-md-5">
+				<label class="form-label fw-bold">
+					<h5>Search Subject</h5>
+				</label>
+				<input 
+					type="text" 
+					name="search" 
+					class="form-control" 
+					placeholder="Enter subject/title..."
+					value=""
+				>
+			</div>
+
+            
+			
+			<div class="col-md-4">
+				<button type="submit" class="btn btn-primary">
+					Search
+				</button>
+
+				<a href="https://www.mahagst.gov.in/en/gst-circulars-mgst" class="btn btn-secondary">
+					Reset
+				</a>
+			</div>
+
+		</div>
+	</form>	
+
+    
+     
+            <table class="table table-bordered table-striped table-hover align-middle">
+            <thead class="table-dark text-center">
+                <tr>
+                    <th style="width:10%;">Sr No</th>
+                                              <th style="">Date</th>
+                        <th style="">Number</th>
+                                          <th style="width:70%;">Subject</th>
+                     
+                    <th style="width:20%;">File</th>
+                   
+                </tr>
+            </thead>
+            <tbody>
+                                                        <tr>
+                        <td class="text-center">1</td>
+                                                 <td class="text-center">06/11/2026</td>
+                         <td>Trade Circular No. 13T/2026—State Tax  Dt. 06.11.2026</td>
+                                                                                                    <td>Clarification in respect of the omission of rule 96(10) of the Central Goods and Services Tax Rules, 2017.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1793963110_Trade Circular 13T of 2026.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(462.71 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">2</td>
+                                                 <td class="text-center">06/11/2026</td>
+                         <td>Trade Circular No. 12T/2026—State Tax Dt. 06.11.2026</td>
+                                                                                                    <td>Clarification in respect of receipt of payment for export of goods or services.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1794828385_Trade Circular 12T of 2026 (1).pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(425.88 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">3</td>
+                                                 <td class="text-center">06/11/2026</td>
+                         <td>Trade Circular No. 11T/2026—State Tax Dt. 06.11.2026</td>
+                                                                                                    <td>Clarification on Input Tax Credit admissibility to authorised agents appointed by manufacturers for sale of motor vehicles, pursuant to Circular No. 231/25/2024-GST dated 10.09.2024.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1794828471_Trade Circular 11T of 2026 (1).pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(510.4 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">4</td>
+                                                 <td class="text-center">06/11/2026</td>
+                         <td>Trade Circular No. 10T/2026—State Tax Dt. 06.11.2026</td>
+                                                                                                    <td>Clarification on issues related to provisions of section 17(4) of the Central Goods and Services Tax Act, 2017.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1794828447_Trade Circular 10T of 2026 (1).pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(593.8 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">5</td>
+                                                 <td class="text-center">06/11/2026</td>
+                         <td>Trade Circular No. 09T/2026—State Tax Dt. 06.11.2026</td>
+                                                                                                    <td>Clarification on issues pertaining to Input Service Distributor.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1794828419_Trade Circular 09T of 2026 (1).pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(556.8 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">6</td>
+                                                 <td class="text-center">06/11/2026</td>
+                         <td>Trade Circular No. 08T/2026—State Tax  Dt. 06.11.2026</td>
+                                                                                                    <td>Clarification on various issues pertaining to the amount paid as pre-deposit as per sub-section (6) of section 107 or sub-section (8) of section 112 of the CGST Act</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1794828358_Trade Circular 08T of 2026 (1).pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(613.89 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">7</td>
+                                                 <td class="text-center">06/11/2026</td>
+                         <td>Trade Circular No. 07T/2026—State Tax Dt. 06.11.2026</td>
+                                                                                                    <td>Clarification on issues related to demand, adjudication and appeal proceedings under the CGST Act, 2017.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1794828512_Trade Circular 07T of 2026 (5).pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(673.65 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">8</td>
+                                                 <td class="text-center">28/07/2026</td>
+                         <td>Trade Circular No. 05T/2026—State Tax</td>
+                                                                                                    <td>Clarification regarding jurisdiction in cases involving migration/ transfer of taxable persons from one jurisdiction to another jurisdiction– reg</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1786086472_Trade Circular 05T of 2026.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(891.09 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">9</td>
+                                                 <td class="text-center">04/12/2025</td>
+                         <td>18 T of 2025</td>
+                                                                                                    <td>Withdrawal of powers delegated to Joint Commissioner of Sales Tax for Administrative relief &amp; rescinding of Trade circular 68 T of 2007-reg</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1792141652_TRADE CIRCULAR 18T OF 2025 (1).pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(441.95 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">10</td>
+                                                 <td class="text-center">17/10/2025</td>
+                         <td>Trade Circular No. 15T/2025—State Tax</td>
+                                                                                                    <td>Withdrawal of circular No. 07T of 2024-MGST dated 04th July, 2024. (CBIC circular No. 212/6/2024)</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/176372745315T of 2025.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(11.57 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">11</td>
+                                                 <td class="text-center">08/10/2025</td>
+                         <td>Trade Circular No. 14T/2025—State Tax Dt. 08.10.2025</td>
+                                                                                                    <td>Clarification on various doubts related to treatment of secondary or post-sale discounts under GST.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/176067997214T of 2025.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(1.02 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">12</td>
+                                                 <td class="text-center">07/10/2025</td>
+                         <td>28 T of 2021 (CBIC Circular No. 162/18/2021-GST)</td>
+                                                                                                    <td>Clarification in respect of refund of tax specified in section 77(1) of the MGST Act and section 19(1) of the IGST Act.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/176891258628T of 2021 .pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(547.75 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">13</td>
+                                                 <td class="text-center">17/09/2025</td>
+                         <td>09/2025-State Tax (Rate)</td>
+                                                                                                    <td>Seeks to supersede Notification No. 1/2017- State Tax (Rate) dated 29th June, 2017</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760688140Notification No. 9_2025-State Tax (Rate).pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(1.1 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">14</td>
+                                                 <td class="text-center">11/04/2025</td>
+                         <td>Trade Circular No. 13T of 2025</td>
+                                                                                                    <td>Various issues related to availment of benefit of Section 128A of the MGST Act, 2017-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760685966Trade Circular No.248  11T of 2025.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(504.26 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">15</td>
+                                                 <td class="text-center">04/03/2025</td>
+                         <td>Circular No. 247/04/2025-GST</td>
+                                                                                                    <td>Clarification regarding GST rates &amp; classification (goods) based on the recommendations of the GST council in its 55th meeting held on 21st December, 2024, at Jaisalmer-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686009Trade Circular No. 12 T of 2025.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(1.41 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">16</td>
+                                                 <td class="text-center">03/03/2025</td>
+                         <td>11T of 2025</td>
+                                                                                                    <td>Clarification on applicability of late fee for delay in furnishing of FORM GSTR-9C.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686097Trade 11T.2025 246.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(2.02 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">17</td>
+                                                 <td class="text-center">28/02/2025</td>
+                         <td>Circular No. 245/02/2025-GST 10 T of 2025</td>
+                                                                                                    <td>Clarifications regarding applicability of GST on certain services – reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/176068613410 T.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(429.1 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">18</td>
+                                                 <td class="text-center">28/02/2025</td>
+                         <td>Circular No. 244/01/2025-GST 09 T of 2025</td>
+                                                                                                    <td>Regularizing payment of GST on co-insurance premium apportioned by the lead insurer to the co-insurer and on ceding /re-insurance commission deducted from the reinsurance premium paid by the insurer to the reinsurer - reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/17606861649 T.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(447.06 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">19</td>
+                                                 <td class="text-center">03/02/2025</td>
+                         <td>08T of 2025</td>
+                                                                                                    <td>Clarification on various issues faced by the registered persons supplying goods and services or both through electronic commerce operator (ECO)-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686197Trade Circular No. 08T of 2025.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(3 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">20</td>
+                                                 <td class="text-center">21/01/2025</td>
+                         <td>06T of 2025</td>
+                                                                                                    <td>Clarification on various issues pertaining to GST treatment of vouchers - reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686236MGST Trade Circular No. 06 of 2025.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(1.06 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">21</td>
+                                                 <td class="text-center">21/01/2025</td>
+                         <td>05T of 2025</td>
+                                                                                                    <td>Clarification on place of supply of Online Services supplied by the suppliers of services to unregistered recipients-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686265MGST Trade Circular No. 05 of 2025.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(1.1 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">22</td>
+                                                 <td class="text-center">21/01/2025</td>
+                         <td>04T of 2025</td>
+                                                                                                    <td>Clarification on availability of input tax credit as per clause (b) of subsection (2) of section 16 of the Maharashtra Goods and Services Tax Act, 2017 in respect of goods which have been delivered by the supplier at his place of business under Ex-Works Contract-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686300MGST Trade Circular No. 04 of 2025.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(911.33 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">23</td>
+                                                 <td class="text-center">21/01/2025</td>
+                         <td>03T of 2025</td>
+                                                                                                    <td>Clarification in respect of input tax credit availed by electronic commerce operators where services specified under Section 9(5) of Maharashtra Goods and Services Tax Act, 2017 are supplied through their platform -reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686335MGST Trade Circular No. 03 of 2025.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(838.5 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">24</td>
+                                                 <td class="text-center">21/01/2025</td>
+                         <td>Circular No. 236/30/2024-GST</td>
+                                                                                                    <td>Clarification regarding the scope of “as is / as is, where is basis” mentioned in the GST Circulars issued on the basis of recommendation of the GST Council in its meetings.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686369Circular 236.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(1.2 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">25</td>
+                                                 <td class="text-center">21/01/2025</td>
+                         <td>Circular No. 235/29/2024-GST</td>
+                                                                                                    <td>Clarification regarding GST rates &amp; classification (goods) based on the recommendations of the GST Council in its 54th meeting held on 9th September, 2024, at New Delhi -reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686410Circular 235.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(1.27 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">26</td>
+                                                 <td class="text-center">29/12/2024</td>
+                         <td>01T of 2024</td>
+                                                                                                    <td>Reimbursement of SGST applicable on tickets of movies.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760689693Trade Circular 01T of 2024 (1).pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(4.61 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">27</td>
+                                                 <td class="text-center">26/11/2024</td>
+                         <td>Corrigendum to Trade Circular No.30T of 2024 CBIC Circular No. 237/31/2024- GST</td>
+                                                                                                    <td>Corrigendum to Trade Circular No.30T dated 25th November, 2024</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686527Corrigendum to Trade Circular 30T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(937.57 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">28</td>
+                                                 <td class="text-center">25/11/2024</td>
+                         <td>30T of 2024 CBIC Circular No. 237/31/2024- GST</td>
+                                                                                                    <td>Clarifying the issues regarding implementation of provisions of sub-section (5) and sub-section (6) in section 16 of CGST Act,2017.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686615TRADE CIRCULAR 30T OF 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(619.08 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">29</td>
+                                                 <td class="text-center">25/11/2024</td>
+                         <td>31T of 2024 CBIC Circular No. 238/32/2024- GST</td>
+                                                                                                    <td>Clarification of various doubts related to Section 128A of the CGST Act, 2017.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686561TRADE CIRCULAR 31T OF 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(697 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">30</td>
+                                                 <td class="text-center">19/11/2024</td>
+                         <td>Circular no. 29T of 2024 (234/28/2024-GST)</td>
+                                                                                                    <td>Clarifications regarding applicability of GST on certain services-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686666Trade Circular Services.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(717.87 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">31</td>
+                                                 <td class="text-center">08/11/2024</td>
+                         <td>28T of 2024</td>
+                                                                                                    <td>Regarding offline processing of GST audit in cases of FY 2020-21-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686700trade_Circular_28T_2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(49.9 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">32</td>
+                                                 <td class="text-center">01/10/2024</td>
+                         <td>27T of 2024 CBIC Circular No. 233/27/2024- GST</td>
+                                                                                                    <td>Clarification regarding regularization of refund of IGST availed in contravention of rule 96(10) of CGST Rules, 2017, in cases where the exporters had imported certain inputs without payment of integrated taxes and compensation cess -regarding.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686735Trade Circular No.27T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(823.88 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">33</td>
+                                                 <td class="text-center">01/10/2024</td>
+                         <td>26T of 2024 CBIC Circular No. 232/26/2024- GST</td>
+                                                                                                    <td>Clarification on place of supply of data hosting services provided by service providers located in India to cloud computing service providers located outside India-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686762Trade Circular No.26T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(668.13 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">34</td>
+                                                 <td class="text-center">01/10/2024</td>
+                         <td>25T of 2024 CBIC Circular No. 231/25/2024- GST</td>
+                                                                                                    <td>Clarification on availability of input tax credit in respect of demo vehicles-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686798Trade Circular No.25T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(1.25 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">35</td>
+                                                 <td class="text-center">01/10/2024</td>
+                         <td>24T of 2024 CBIC Circular No. 230/24/2024- GST</td>
+                                                                                                    <td>Clarification in respect of advertising services provided to foreign clients–reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686825Trade Circular No.24T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(776.07 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">36</td>
+                                                 <td class="text-center">02/09/2024</td>
+                         <td>23T of 2024</td>
+                                                                                                    <td>Clarifications regarding applicability of GST on certain services - reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/176068686123T Services Circular.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(3.35 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">37</td>
+                                                 <td class="text-center">02/09/2024</td>
+                         <td>22T of 2024</td>
+                                                                                                    <td>Clarification regarding GST rates &amp; classification (goods) based on the recommendations of the GST council in its 53rd meeting held on 22nd June, 2024, at New delhi - reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/176068689322T Goods Circular.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(2.09 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">38</td>
+                                                 <td class="text-center">14/08/2024</td>
+                         <td>21T of 2024</td>
+                                                                                                    <td>Guidelines for recovery of outstanding dues, in cases wherein first appeal has been disposed of, till Appellate Tribunal comes into operation.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686939Trade Circular No. 12T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(1.44 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">39</td>
+                                                 <td class="text-center">02/08/2024</td>
+                         <td>20T of 2024 CBIC Circular No. 227/21/2024- GST</td>
+                                                                                                    <td>Processing of refund applications filed by Canteen Stores Department (CSD) - regarding</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760686968Trade Circular No.20 of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(716.18 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">40</td>
+                                                 <td class="text-center">02/08/2024</td>
+                         <td>18T of 2024 CBIC Circular No. 225/19/2024- GST</td>
+                                                                                                    <td>Clarification on various issues pertaining to taxability and valuation of supply of services of providing corporate guarantee between related persons.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760687044Trade Circular No.18 of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(711.31 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">41</td>
+                                                 <td class="text-center">02/08/2024</td>
+                         <td>19T of 2024 CBIC Circular No. 226/20/2024- GST</td>
+                                                                                                    <td>Mechanism for refund of additional Integrated Tax (IGST) paid on account of upward revision in price of the goods subsequent to exports– reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760687014Trade Circular No.19 of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(810.89 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">42</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>16T of 2024 CBIC Circular No. 221/15/2024 -GST</td>
+                                                                                                    <td>Clarification on time of supply in respect of supply of services of construction of road and maintenance thereof of National Highway Projects of National Highways Authority of India (NHAI) in Hybrid Annuity Mode (HAM) model-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760687098Trade Circular No.16T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(718.36 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">43</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>2T of 2024 CBIC Circular No. 207/1/2024 -GST</td>
+                                                                                                    <td>Reduction of Government Litigation – fixing monetary limits for filing appeals or applications by the Department before GSTAT, High Courts and Supreme Court-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760689631Trade Circular No.2T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(789.28 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">44</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>3T of 2024 CBIC Circular No. 208/2/2024 -GST</td>
+                                                                                                    <td>Clarifications on various issues pertaining to special procedure for the manufacturers of the specified commodities as per Notification No.04/2024-State Tax dated 21.02.2024-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760689600Trade Circular No.3T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(660.38 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">45</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>4T of 2024 CBIC Circular No. 209/3/2024 -GST</td>
+                                                                                                    <td>Clarification on the provisions of clause (ca) of Section 10(1) of the Integrated Goods and Service Tax Act, 2017 relating to place of supply of goods to unregistered persons-Reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760689546Trade Circular No.4T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(759.04 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">46</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>6T of 2024 CBIC Circular No. 211/5/2024 -GST</td>
+                                                                                                    <td>Clarification on time limit under Section 16(4) of MGST Act, 2017 in respect of RCM supplies received from unregistered persons.-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760687407Trade Circular No.6T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(842.79 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">47</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>17T of 2024 CBIC Circular No. 222/16/2024 -GST</td>
+                                                                                                    <td>Clarification on time of supply of services of spectrum usage and other similar services under GST-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760687071Trade Circular No.17T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(746.17 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">48</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>15T of 2024 CBIC Circular No. 220/14/2024 -GST</td>
+                                                                                                    <td>Clarification on place of supply applicable for custodial services provided by banks to Foreign Portfolio Investors-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760687140Trade Circular No.15T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(688.06 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">49</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>14T of 2024 CBIC Circular No. 219/13/2024 -GST</td>
+                                                                                                    <td>Clarification on availability of input tax credit on ducts and manholes used in network of optical fiber cables (OFCs) in terms of section 17(5) of the MGST Act, 2017-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760687170Trade Circular No.14T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(754.04 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">50</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>13T of 2024 CBIC Circular No. 218/12/2024 -GST</td>
+                                                                                                    <td>Clarification regarding taxability of the transaction of providing loan by an overseas affiliate to its Indian affiliate or by a person to a related person-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760687208Trade Circular No.13T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(734.93 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">51</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>12T of 2024 CBIC Circular No. 217/11/2024 -GST</td>
+                                                                                                    <td>Entitlement of ITC by the insurance companies on the expenses incurred for repair of motor vehicles in case of reimbursement mode of insurance claim settlement-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760687234Trade Circular No.12T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(763.99 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">52</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>11T of 2024 CBIC Circular No. 216/10/2024 -GST</td>
+                                                                                                    <td>Clarification in respect of GST liability and input tax credit (ITC) availability in cases involving Warranty/ Extended Warranty, in furtherance to Trade Circular No. 15T of2023- dated 21.07.2023</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760687257Trade Circular No.11T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(811.72 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">53</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>10T of 2024 CBIC Circular No. 215/9/2024 -GST</td>
+                                                                                                    <td>Clarification on taxability of salvage/ wreck value earmarked in the claim assessment of the damage caused to the motor vehicle-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760687287Trade Circular No.10T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(609.12 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">54</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>9T of 2024 CBIC Circular No. 214/8/2024 -GST</td>
+                                                                                                    <td>Clarification on the requirement of reversal of input tax credit in respect of the portion of the premium for life insurance policies which is not included in taxable value-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760687312Trade Circular No.9T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(655.69 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">55</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>8T of 2024 CBIC Circular No. 213/7/2024 -GST</td>
+                                                                                                    <td>Clarification on the taxability of ESOP/ESPP/RSU provided by a company to its employees through its overseas holding company-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760687354Trade Circular No.8T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(638.8 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">56</td>
+                                                 <td class="text-center">04/07/2024</td>
+                         <td>7T of 2024 CBIC Circular No. 212/6/2024 -GST</td>
+                                                                                                    <td>Clarification on mechanism for providing evidence of compliance of conditions of Section 15(3)(b)(ii) of the MGST Act, 2017 by the suppliers-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760687380Trade Circular No.7T of 2024.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(809.49 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">57</td>
+                                                 <td class="text-center">13/02/2024</td>
+                         <td>1T of 2024 (MSTT)</td>
+                                                                                                    <td>Procedure For e-Hearing of appeals before The Maharashtra Sales Tax Tribunal</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1760689665Trade Circular 01-2024 Procedure of e-hearing appeals before MSTT.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(3.43 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">58</td>
+                                                 <td class="text-center">29/01/2024</td>
+                         <td>01T of 2024</td>
+                                                                                                    <td>Reimbursement of SGST applicable on tickets of movies.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1768891043Trade Circular 01T of 2024 (1).pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(4.61 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">59</td>
+                                                 <td class="text-center">10/11/2023</td>
+                         <td>Circular No. 206/18/2023-GST-27T of 2023</td>
+                                                                                                    <td>Clarifications regarding applicability of GST on certain services</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1768891114Trade Circular 27T of 2023 &amp; 206-18-2023.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(970.76 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">60</td>
+                                                 <td class="text-center">10/11/2023</td>
+                         <td>Circular No. 205/17/2023-GST-26T of 2023</td>
+                                                                                                    <td>Clarification regarding GST rate on imitation zari thread or yarn</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1768891186Trade Circular 26T of 2023 &amp; 205-18-2023.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(902.66 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">61</td>
+                                                 <td class="text-center">06/11/2023</td>
+                         <td>25T of 2023 CBIC Circular No. 204/16/2023 -GST</td>
+                                                                                                    <td>Clarification on issues pertaining to taxability of personal guarantee and corporate guarantee in GST</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1768891311Trade Circular No. 25T of 2023 (2).pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(798.01 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">62</td>
+                                                 <td class="text-center">06/11/2023</td>
+                         <td>24T of 2023 CBIC Circular No. 203/15/2023 -GST</td>
+                                                                                                    <td>Clarification regarding determination of place of supply in various cases</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1768891566Trade Circular No. 24T of 2023 (2).pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(803.23 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">63</td>
+                                                 <td class="text-center">06/11/2023</td>
+                         <td>23T of 2023 CBIC Circular No. 202/14/2023 -GST</td>
+                                                                                                    <td>Clarification relating to export of services – sub-clause (iv) of the Section 2 (6) of the IGST Act 2017</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1768891642Trade Circular No. 23T of 2023 (2).pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(940.06 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">64</td>
+                                                 <td class="text-center">11/08/2023</td>
+                         <td>21 T of 2023, CBIC Circular no.200/12/2023-GST</td>
+                                                                                                    <td>Clarification regarding GST rates and classification of certain goods based on the recommendation of the GST Council in its 50th meeting held on 11th July, 2023-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/176889180921 T.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(860.07 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">65</td>
+                                                 <td class="text-center">11/08/2023</td>
+                         <td>21 T of 2023, CBIC Circular no.200/12/2023-GST</td>
+                                                                                                    <td>Clarification regarding GST rates and classification of certain goods based on the recommendation of the GST Council in its 50th meeting held on 11th July, 2023-reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/21 T.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(860.07 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">66</td>
+                                                 <td class="text-center">11/08/2023</td>
+                         <td>22 T of 2023, CBIC Circular no.201/13/2023-GST</td>
+                                                                                                    <td>Clarification regarding applicability of GST on certain services- reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/22 T.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(912.3 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">67</td>
+                                                 <td class="text-center">11/08/2023</td>
+                         <td>22 T of 2023, CBIC Circular no.201/13/2023-GST</td>
+                                                                                                    <td>Clarification regarding applicability of GST on certain services- reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/176889174522 T.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(912.3 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">68</td>
+                                                 <td class="text-center">31/07/2023</td>
+                         <td>20T of 2023</td>
+                                                                                                    <td>Clarification in respect of appeal in regard to non-constitution of Appellate Tribunal – reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/1768892137Trade Circular No. 20T of 2023.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(1014.34 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">69</td>
+                                                 <td class="text-center">31/07/2023</td>
+                         <td>20T of 2023</td>
+                                                                                                    <td>Clarification in respect of appeal in regard to non-constitution of Appellate Tribunal – reg.</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/Trade Circular No. 20T of 2023.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(1014.34 KB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                                                        <tr>
+                        <td class="text-center">70</td>
+                                                 <td class="text-center">24/07/2023</td>
+                         <td>19T of 2023 CBIC Circular No. 199/11/2023 -GST</td>
+                                                                                                    <td>Clarification regarding taxability of services provided by an office of an organisation in one State to the office of that organisation in another State, both being distinct persons</td>
+                        <td class="text-center">
+                             
+                                                                                            <a href="https://www.mahagst.gov.in/public/uploads/mvatservices/Trade Circular 19T of 2023.pdf" download>
+                                    <i class="priya-download"></i>
+                                </a>
+                                <br>
+                                <small>(1.04 MB)</small>
+                                                            
+                           
+                        </td>
+                    </tr>
+                            </tbody>
+        </table>
+<span><nav class="d-flex justify-items-center justify-content-between">
+        <div class="d-flex justify-content-between flex-fill d-sm-none">
+            <ul class="pagination">
+                
+                                    <li class="page-item disabled" aria-disabled="true">
+                        <span class="page-link">&laquo; Previous</span>
+                    </li>
+                
+                
+                                    <li class="page-item">
+                        <a class="page-link" href="https://www.mahagst.gov.in/en/gst-circulars-mgst?page=2" rel="next">Next &raquo;</a>
+                    </li>
+                            </ul>
+        </div>
+
+        <div class="d-none flex-sm-fill d-sm-flex align-items-sm-center justify-content-sm-between">
+            <div>
+                <p class="small text-muted">
+                    Showing
+                    <span class="fw-semibold">1</span>
+                    to
+                    <span class="fw-semibold">70</span>
+                    of
+                    <span class="fw-semibold">471</span>
+                    results
+                </p>
+            </div>
+
+            <div>
+                <ul class="pagination">
+                    
+                                            <li class="page-item disabled" aria-disabled="true" aria-label="&laquo; Previous">
+                            <span class="page-link" aria-hidden="true">&lsaquo;</span>
+                        </li>
+                    
+                    
+                                            
+                        
+                        
+                                                                                                                        <li class="page-item active" aria-current="page"><span class="page-link">1</span></li>
+                                                                                                                                <li class="page-item"><a class="page-link" href="https://www.mahagst.gov.in/en/gst-circulars-mgst?page=2">2</a></li>
+                                                                                                                                <li class="page-item"><a class="page-link" href="https://www.mahagst.gov.in/en/gst-circulars-mgst?page=3">3</a></li>
+                                                                                                                                <li class="page-item"><a class="page-link" href="https://www.mahagst.gov.in/en/gst-circulars-mgst?page=4">4</a></li>
+                                                                                                                                <li class="page-item"><a class="page-link" href="https://www.mahagst.gov.in/en/gst-circulars-mgst?page=5">5</a></li>
+                                                                                                                                <li class="page-item"><a class="page-link" href="https://www.mahagst.gov.in/en/gst-circulars-mgst?page=6">6</a></li>
+                                                                                                                                <li class="page-item"><a class="page-link" href="https://www.mahagst.gov.in/en/gst-circulars-mgst?page=7">7</a></li>
+                                                                                                        
+                    
+                                            <li class="page-item">
+                            <a class="page-link" href="https://www.mahagst.gov.in/en/gst-circulars-mgst?page=2" rel="next" aria-label="Next &raquo;">&rsaquo;</a>
+                        </li>
+                                    </ul>
+            </div>
+        </div>
+    </nav>
+</span>
+    
+    </div>
+             </div>
+             <style>
+    /* Left Collapsible Menu */
+    .custom-side-menu {
+        width: 250px;
+        position: fixed;
+        top: 0;
+        left: -250px;
+        /* hidden except handle */
+        border-top-right-radius: 2rem;
+        border-bottom-right-radius: 2rem;
+        top: 25%;
+        height: auto;
+        background-color: var(--color12);
+        border-right: 1px solid #dee2e6;
+        transition: left 0.3s ease;
+        z-index: 1050;
+        padding: 1rem 0.5rem 1rem 1rem;
+    }
+
+    .custom-side-menu.custom-open {
+        left: 0;
+    }
+
+    /* Handle (sliver protruding) */
+    .custom-menu-handle {
+        position: absolute;
+        top: 20%;
+        right: -20px;
+        width: 20px;
+        height: 80px;
+        background-color: var(--color10);
+        border: #php000 1px solid;
+        color: white;
+        border-radius: 0 5px 5px 0;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.9rem;
+
+        text-orientation: mixed;
+    }
+
+    /* Right Sidebar */
+    .custom-sidebar {
+        /* width: 250px; */
+
+        top: 0;
+        right: 0;
+        bottom: 0;
+        background: #f8f9fa;
+        border-left: 1px solid #dee2e6;
+        padding: 1rem;
+        overflow-y: auto;
+    }
+
+    
+</style>
+
+<!-- Right Sidebar -->
+<div class="custom-sidebar col-md-2">
+    <!-- <h5>Quick Links</h5> -->
+         <ul class="request-list">
+        <!-- <li><a href="https://www.mahagst.gov.in/mr/">Awards and Achievements</a></li>
+        <li><a href="https://www.mahagst.gov.in/mr/">Important Events</a></li>
+        <li><a href="https://www.mahagst.gov.in/mr/">Ease of Doing Business</a></li>
+        <li><a href="https://www.mahagst.gov.in/mr/">News and Media Box</a></li>
+        <li><a href="https://www.mahagst.gov.in/mr/">Information for Dealers</a></li>
+        <li><a href="https://www.mahagst.gov.in/mr/">Alerts</a></li>
+        <li><a href="https://www.mahagst.gov.in/mr/">External Websites</a></li> -->
+    </ul>
+</div>
+
+<!-- Left Collapsible Menu -->
+<div id="customSideMenu" class="custom-side-menu">
+    <div class="custom-menu-handle" id="customMenuToggle">&gt;</div>
+    <!-- <h5 class="ms-2">Navigation</h5> -->
+    <ul class="nav flex-column card-links">
+        <li class="nav-item"><a href="https://www.mahagst.gov.in/mr/" class="nav-link">GST Return Filing</a></li>
+        <li class="nav-item"><a href="https://www.mahagst.gov.in/mr/" class="nav-link">Apply for Amnesty Scheme</a></li>
+        <li class="nav-item"><a href="https://www.mahagst.gov.in/mr/" class="nav-link">FAQ</a></li>
+        <li class="nav-item"><a href="https://www.mahagst.gov.in/mr/" class="nav-link">May I help you?</a></li>
+        <li class="nav-item"><a href="https://www.mahagst.gov.in/mr/" class="nav-link">What's New</a></li>
+    </ul>
+</div>
+
+<script>
+    const customSideMenu = document.getElementById("customSideMenu");
+    const customToggleBtn = document.getElementById("customMenuToggle");
+
+    customToggleBtn.addEventListener("click", () => {
+        customSideMenu.classList.toggle("custom-open");
+    });
+</script>
+;
+        </div>
+    </div>
+    <!-- footer aded by ganeswar -->
+
+<footer class="modern-footer overflow-hidden">
+
+  <div class="row pb-1">
+    <div class="col-md-12">
+      <div class="row">
+        <div class="col-md-6 p-0">
+          <div class="footer-box-2">
+            <!-- <a href="https://www.mahagst.gov.in/mr/disclaimer"> Disclaimer</a> -->
+            <a href="https://www.mahagst.gov.in/mr/disclaimer">Disclaimer</a>
+          </div>
+        </div>
+        <div class="col-md-6 p-0">
+          <div class="footer-box-2">
+            <!-- <a href="https://www.mahagst.gov.in/mr/terms-conditions">Terms &amp; Conditions</a> -->
+            <a href="https://www.mahagst.gov.in/mr/terms-conditions">Terms & Conditions</a>
+          </div>
+        </div>
+        <!-- <div class="col-md-4 p-0">
+          <div class="footer-box-2">
+            <a href="https://www.mahagst.gov.in/mr/support"> Support</a>
+            <a href="https://www.mahagst.gov.in/mr/support">Support</a>          
+          </div>
+        </div> -->
+      </div>
+    </div>
+
+  </div>
+
+  <div class="row pb-1 pt-2 footer-box-3">
+    <div class="col-md-9">
+      <h4>Referral Links</h4>
+
+      <hr style="margin: 0px">
+      <div class="row">
+        <!-- Dynamic links in the footer -->
+        <!--           <div class="col-md-3">
+            <ul>
+              <li><a href="https://www.gst.gov.in/">GST Portal</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://www.cbic.gov.in/">CBIC</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://maharashtra.gov.in/">Government of Maharashtra</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://gstcouncil.gov.in/">GST Council</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://einvoice1.gst.gov.in/">e-Invoice</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://mahakosh.gov.in/index.html">Mahakosh</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://gstcouncil.gov.in/gstat">GSTAT</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://ewaybillgst.gov.in/">e-WayBill</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://www.incometax.gov.in/iec/foportal/">Income Tax Department (ITD)</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://www.digilocker.gov.in">DigiLocker (Document Storage)</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://mahakosh.gov.in">Directorate of Accounts and Treasuries</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://dor.gov.in/">Ministry of Finance - Dept. of Revenue</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://tdscpc.gov.in/">TRACES</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://web.umang.gov.in/landing/">UMANG App Portal</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://www.mahaonline.gov.in/">MahaOnline</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://www.cert-in.org.in">Cybersecurity Information</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://exciseservices.mahaonline.gov.in/">Maharashtra State Excise</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://www.bharatbillpay.com/">Bharat Bill Payment System</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://www.digitalindia.gov.in/">Digital India Portal</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://pgportal.gov.in/">CPGRAMS</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://mahaegs.maharashtra.gov.in/">Lokseva Guarantee Act Portal</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://data.maharashtra.gov.in/">Digital State Data Portal</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://rti.maharashtra.gov.in/">RTI Maharashtra</a></li>
+            </ul>
+          </div>
+                  <div class="col-md-3">
+            <ul>
+              <li><a href="https://aaplesarkar.mahaonline.gov.in/">Aaple Sarkar Portal</a></li>
+            </ul>
+          </div>
+         -->
+
+        <!-- Static links in footer -->
+        <div class="row">
+          <div class="col-md-3">
+              <ul><li><a href="https://www.gst.gov.in/" target="_blank">GSTN Portal</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://www.cbic.gov.in/" target="_blank">CBIC</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://maharashtra.gov.in/" target="_blank">Government of Maharashtra</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://gstcouncil.gov.in/" target="_blank">GST Council</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://einvoice1.gst.gov.in/" target="_blank">e-Invoice</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://mahakosh.gov.in/index.html" target="_blank">Mahakosh</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://gstcouncil.gov.in/gstat" target="_blank">GSTAT</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://ewaybillgst.gov.in/" target="_blank">e-WayBill</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://www.incometax.gov.in/iec/foportal/" target="_blank">Income Tax Department (ITD)</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://www.digilocker.gov.in" target="_blank">DigiLocker (Document Storage)</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://mahakosh.gov.in" target="_blank">Directorate of Accounts and Treasuries</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://dor.gov.in/" target="_blank">Ministry of Finance - Dept. of Revenue</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://traces.tdscpc.gov.in/" target="_blank">TRACES</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://web.umang.gov.in/landing/" target="_blank">UMANG App Portal</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://www.mahaonline.gov.in/" target="_blank">MahaOnline</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://www.cert-in.org.in" target="_blank">Cybersecurity Information</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://exciseservices.mahaonline.gov.in/" target="_blank">Maharashtra State Excise</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://www.bharatbillpay.com/" target="_blank">Bharat Bill Payment System</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://www.digitalindia.gov.in/" target="_blank">Digital India Portal</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://pgportal.gov.in/" target="_blank">CPGRAMS</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://mahaegs.maharashtra.gov.in/" target="_blank">Lokseva Guarantee Act Portal</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://data.maharashtra.gov.in/" target="_blank">Digital State Data Portal</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://rti.maharashtra.gov.in/" target="_blank">RTI Maharashtra</a></li></ul>
+          </div>
+
+          <div class="col-md-3">
+              <ul><li><a href="https://aaplesarkar.mahaonline.gov.in/" target="_blank">Aaple Sarkar Portal</a></li></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-md-3">
+      <!-- <h4>Contact Us</h4> -->
+      <h4>Contact Us</h4>
+      <hr style="margin: 0px">
+      <ul>
+        <!-- <li><strong>OFFICE ADDRESS:-</strong><br>
+            <p>
+              Old Building GST BHAVAN, MAZGAON, MUMBAI <br>               Pincode : 400010 <br>               Contact : 022-23760796 <br>
+            </p>
+        </li> -->
+        <li><strong>OFFICE ADDRESS:-</strong><br>
+            <p>
+              OFFICE OF THE COMMISSIONER OF STATE TAX, 8th FLOOR, NEW BUILDING, GST BHAVAN, MAZGAON, MUMBAI - 400 010 <br>
+              Helpline: 022-23760188
+            </p>
+            <!-- <p>
+              OFFICE OF THE COMMISSIONER OF STATE TAX, 8th FLOOR, NEW BUILDING, GST BHAVAN, MAZGAON, MUMBAI - 400 010 <br>
+              Landline: 022-23760793
+            </p> -->
+        </li>
+      </ul>
+    </div>
+
+
+    <div class="col-md-3"></div>
+  </div>
+
+  
+
+  
+  <div class="row">
+    <div class="footer-box-4 w-100">
+      <div class="container-fluid">
+        <div class="row flex-wrap" style="width:100%">
+          <div class="col-md-2 d-flex justify-content-center align-items-center mb-2 mb-md-0">
+            <span class="fw-bold">Last Updated:&nbsp; </span><span>02/12/2026</span>
+          </div>
+          <!-- <div class="col-md-4 d-flex justify-content-center align-items-center mb-2 mb-md-0 text-center">
+            <span class="fw-bold">©2025. This is the official website of Department of Goods and Services Tax, Government of Maharashtra. All rights             reserved. Powered By Orient Technologies Ltd.</span>
+          </div> -->
+          <div class="col-md-4 d-flex justify-content-center align-items-center mb-2 mb-md-0 text-center">
+            <span class="fw-bold">©2025. This is the official website of Department of Goods and Services Tax, Government of Maharashtra. All rights reserved. Powered By Orient Technologies Ltd.</span>
+          </div>
+          <div class="col-md-3 d-flex justify-content-center align-items-center mb-2 mb-md-0">
+            <span class="fw-bold">Total Visitor Count:&nbsp; </span><span id="visitorCount"> 921436</span>
+          </div>
+          <div class="col-md-3 d-flex justify-content-center align-items-center">
+            <img src="https://www.mahagst.gov.in/public/web-portal/images/indian-gov-logo.png" class="powered-logo p-1 rounded-2 bg-white float-right me-2">
+            <!-- <img src="https://www.mahagst.gov.in/public/web-portal/images/wc.png" class="powered-logo p-1 rounded-2 bg-white float-right"> -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</footer>
+
+
+
+
+
+
+<!-- Default footer -->
+
+<!-- <script type="text/javascript" src="/mvat_ui/js/js-md5.js"></script> -->
+
+
+<!-- <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/slick-carousel@1.8.1/slick/slick.min.js"></script> -->
+<script src="https://www.mahagst.gov.in/public/web-portal/js/jquery-3.7.1.min.js"></script>
+<script src="https://www.mahagst.gov.in/public/web-portal/slick/slick.min.js"></script>
+
+<!-- Bootstrap JS -->
+<!-- <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script> -->
+<script src="https://www.mahagst.gov.in/public/web-portal/js/bootstrap.bundle.min.js"></script>
+
+<script src="https://www.mahagst.gov.in/public/web-portal/js/pr-marquee.js"></script>
+<script src="https://www.mahagst.gov.in/public/web-portal/slick/slick.min.js"></script>
+<script src="https://www.mahagst.gov.in/public/web-portal/js/js-pr-theme.js"></script>
+<script src="https://www.mahagst.gov.in/public/web-portal/js/nonlogin-header.js/"></script>
+<script src="https://www.mahagst.gov.in/public/web-portal/js/calculate-3.0.js"></script>
+<script src="https://www.mahagst.gov.in/public/web-portal/js/multiselect-dropdown.js"></script>
+<!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-confirm/3.3.4/jquery-confirm.min.js"></script> -->
+    <script>
+
+      function submitPtecPopup(event) {
+        event.preventDefault();
+
+        const selected = document.querySelector('input[name="ptecRadio"]:checked');
+
+        switch (selected.value) {
+          case "new":
+            window.location.href = "ptec-registration.php";
+            break;
+          case "existing":
+            window.location.href = "ptec-login.php";
+            break;
+          default:
+            alert("Unknown option selected.");
+        }
+
+      }
+
+      function submitPtrcPopup(event) {
+        event.preventDefault();
+
+        const selected = document.querySelector('input[name="ptrcRadio"]:checked');
+
+        switch (selected.value) {
+          case "new":
+            window.location.href = "ptrc-registration.php";
+            break;
+          case "existing":
+            window.location.href = "ptrc-login.php";
+            break;
+          default:
+            alert("Unknown option selected.");
+        }
+
+      }
+
+      document.getElementById('readMoreBtn').addEventListener('click', function () {
+        const hiddenSections = document.querySelectorAll('.more-links');
+        hiddenSections.forEach(section => section.classList.toggle('d-none'));
+        
+        // Toggle button text
+        if (this.textContent === "More...") {
+          this.textContent = "Less...";
+        } else {
+          this.textContent = "More...";
+        }
+      });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            
+            
+                    });
+
+      
+    </script>
+
+    <script type="text/javascript">
+         var siteURL = "https://www.mahagst.gov.in";
+         var pagetoken = "9WLZXVNLlA97v6V2lPTgJXKkRtaAd7CHLzXMC1js";
+         $('button[onclick="history.back()"]').addClass('btn-outline-secondary');
+    </script>
+</body>
+</html>

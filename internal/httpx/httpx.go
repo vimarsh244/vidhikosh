@@ -208,26 +208,32 @@ func (c *Client) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, fmt.Errorf("%w: %s", ErrRobots, req.URL)
 	}
 	req.Header.Set("User-Agent", c.ua)
-	res, err := c.raw(name).RoundTrip(req)
-	var ua x509.UnknownAuthorityError
-	if errors.As(err, &ua) && ua.Cert != nil {
-		if lerr := c.trust.learn(ctx, ua.Cert, c.fetchIssuer); lerr == nil {
-			c.mu.Lock()
-			c.direct.CloseIdleConnections()
-			c.direct = c.newTransport()
-			c.mu.Unlock()
-			if req.GetBody != nil {
-				req.Body, _ = req.GetBody()
-			}
-			res, err = c.raw(name).RoundTrip(req)
-		}
-	}
+	res, err := c.send(req)
 	if err != nil {
 		release()
 		return nil, err
 	}
 	res.Body = &releasing{ReadCloser: res.Body, f: release}
 	return res, nil
+}
+
+// send makes one request, learning a missing intermediate certificate if that
+// is what stands in the way.
+func (c *Client) send(req *http.Request) (*http.Response, error) {
+	name, ctx := req.URL.Hostname(), req.Context()
+	res, err := c.raw(name).RoundTrip(req)
+	var ua x509.UnknownAuthorityError
+	if !errors.As(err, &ua) || ua.Cert == nil || c.trust.learn(ctx, ua.Cert, c.fetchIssuer) != nil {
+		return res, err
+	}
+	c.mu.Lock()
+	c.direct.CloseIdleConnections()
+	c.direct = c.newTransport()
+	c.mu.Unlock()
+	if req.GetBody != nil {
+		req.Body, _ = req.GetBody()
+	}
+	return c.raw(name).RoundTrip(req)
 }
 
 type releasing struct {

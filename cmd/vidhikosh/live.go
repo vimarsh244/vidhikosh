@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/vimarsh244/vidhikosh/internal/config"
@@ -22,6 +23,7 @@ func live(args []string) error {
 	n := fs.Int("n", 5, "items to print")
 	fetch := fs.Int("fetch", 1, "items to download")
 	back := fs.String("backfill", "", "walk one chunk of history from this date to today")
+	conf := fs.String("config", "", "source settings, for example courts=24_17")
 	cursor := fs.String("cursor", "", "cursor to start from")
 	fs.Parse(args)
 	if fs.NArg() != 1 {
@@ -40,6 +42,9 @@ func live(args []string) error {
 	}
 	st := settings.New(nil, "live")
 	e := &sources.Env{Client: c, Log: slog.New(slog.NewTextHandler(os.Stderr, nil)), Config: map[string]string{}, Get: st.Get, Now: time.Now}
+	if k, v, ok := strings.Cut(*conf, "="); ok {
+		e.Config[k] = v
+	}
 	ctx := context.Background()
 	start := time.Now()
 	if t, ok := s.(sources.Tables); ok {
@@ -49,6 +54,18 @@ func live(args []string) error {
 		}
 		fmt.Printf("HSN/SAC rows %d, rate rows %d, in %s\n", len(d.HSN), len(d.Rates), time.Since(start).Round(time.Millisecond))
 		return nil
+	}
+	if ps, ok := s.(sources.ProvisionSource); ok {
+		n, words := map[string]int{}, 0
+		err := ps.LoadProvisions(ctx, e, func(a sources.ActText, p sources.Provision) error {
+			if n[a.Slug]++; n[a.Slug] == 1 {
+				fmt.Printf("%s %s %s: %.120q\n", a.Short, p.Number, p.Heading, p.Body)
+			}
+			words += len(p.Body)
+			return nil
+		})
+		fmt.Println(n, words, "characters in", time.Since(start).Round(time.Second), "error:", err)
+		return err
 	}
 	var items []sources.Item
 	found := 0

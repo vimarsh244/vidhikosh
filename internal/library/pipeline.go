@@ -692,12 +692,39 @@ func (l *Library) parse(ctx context.Context, id int64) error {
 		if err := linkRefs(ctx, tx, id, rel); err != nil {
 			return err
 		}
+		if meta["pronouncement"] == "itat" {
+			if err := queuePronounced(ctx, tx, d, all); err != nil {
+				return err
+			}
+		}
 		return l.touch(ctx, tx, id)
 	})
 	if err == nil {
 		l.changed()
 	}
 	return err
+}
+
+// queuePronounced lists the cases of a pronouncement list for a person, as the
+// tribunal gives out its orders only after a CAPTCHA.
+func queuePronounced(ctx context.Context, tx *sql.Tx, d Document, found []refs.Ref) error {
+	for _, r := range found {
+		if r.Kind != "case" {
+			continue
+		}
+		var held int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM refs WHERE kind='case' AND norm=? AND own=1`, r.Norm).Scan(&held); err != nil {
+			return err
+		}
+		if held > 0 {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO human_queue(source,source_id,title,detail,official_url,date,created_at) VALUES('itat',?,?,?,?,?,?)`,
+			r.Norm, r.Raw, "ITAT "+d.Meta["bench"]+", in: "+d.Title, sources.ITATOrders, d.Date, time.Now().Unix()); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // mergeRefs adds up the same reference across pages.
