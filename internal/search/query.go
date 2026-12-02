@@ -893,14 +893,7 @@ func Snippet(s string, terms []string, size int) template.HTML {
 	for i := from; i < len(ws) && ws[i].b-a <= size; i++ {
 		b = ws[i].b
 	}
-	out := mark(s[a:b], terms)
-	if a > 0 {
-		out = "… " + out
-	}
-	if b < len(s) {
-		out += " …"
-	}
-	return out
+	return mark(s[a:b], terms)
 }
 
 func mark(s string, terms []string) template.HTML {

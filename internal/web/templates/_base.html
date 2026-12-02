@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{{if .Title}}{{.Title}} · {{end}}{{.Site}}</title>
+<title>{{if .Title}}{{.Title}} | {{end}}{{.Site}}</title>
 <meta name="color-scheme" content="light dark">
 <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"selfRequestsOnly":true,"historyCacheSize":0}'>
 <link rel="icon" href="{{asset "icon.svg"}}" type="image/svg+xml">
@@ -16,8 +16,9 @@
 <body class="{{block "bodyclass" .}}{{end}}">
 <a class="skip" href="#main">Skip to content</a>
 {{if eq .Nav "login"}}<main id="main" class="bare">{{template "main" .}}</main>{{else}}
-<nav class="side" aria-label="Main">
-  <a class="brand" href="/" aria-label="{{.Site}}, home"><svg viewBox="9 4 14 24" aria-hidden="true"><path d="M20.99 22.71Q20.99 24.04 20.31 25Q19.64 25.96 18.43 26.48Q17.22 27 15.64 27Q14.38 27 13.12 26.62Q11.87 26.24 10.84 25.3L12.47 23.31Q13.11 23.92 13.91 24.27Q14.71 24.61 15.68 24.61Q16.83 24.61 17.51 24.15Q18.19 23.68 18.19 22.83Q18.19 22.31 17.93 21.95Q17.68 21.59 17.16 21.32Q16.64 21.06 15.86 20.84L14.01 20.32Q12.62 19.92 11.78 19.33Q10.93 18.74 10.56 18.02Q10.2 17.3 10.2 16.54Q10.2 15.41 10.87 14.5Q11.55 13.58 12.92 13.01V12.65Q12.05 12.08 11.52 11.21Q10.99 10.34 10.99 9.2Q10.99 7.86 11.67 6.92Q12.36 5.99 13.55 5.49Q14.75 5 16.32 5Q17.6 5 18.86 5.37Q20.13 5.75 21.16 6.7L19.5 8.69Q18.86 8.08 18.09 7.73Q17.33 7.39 16.26 7.39Q15.17 7.39 14.48 7.81Q13.79 8.22 13.79 9.1Q13.79 9.59 14.05 9.95Q14.31 10.3 14.83 10.56Q15.34 10.82 16.12 11.04L17.96 11.55Q19.38 11.94 20.22 12.54Q21.07 13.14 21.44 13.86Q21.8 14.58 21.8 15.37Q21.8 16.5 21.13 17.42Q20.45 18.33 19.06 18.9V19.23Q19.95 19.81 20.47 20.68Q20.99 21.55 20.99 22.71ZM19.02 16.33Q19.02 15.82 18.81 15.39Q18.6 14.95 18.1 14.6Q17.59 14.26 16.72 14.01L14.9 13.51Q14.7 13.46 14.5 13.4Q14.29 13.33 14.09 13.25Q13.56 13.75 13.26 14.33Q12.96 14.91 12.96 15.58Q12.96 16.34 13.46 16.91Q13.95 17.48 15.26 17.86L17.08 18.36Q17.28 18.41 17.49 18.49Q17.71 18.57 17.9 18.64Q18.43 18.12 18.73 17.55Q19.02 16.99 19.02 16.33Z"/></svg><span>{{.Site}}</span></a>
+<div class="side">
+  <a class="brand" href="/" aria-label="{{.Site}}, home">{{.Site}}</a>
+  <nav class="nav" aria-label="Main">
   <a class="n" href="/" {{if eq .Nav "home"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M3 9.5 10 4l7 5.5V16H3z"/></svg>Home</a>
   <a class="n" href="/search" {{if eq .Nav "search"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 4 4"/></svg>Search</a>
   <a class="n" href="/laws" {{if eq .Nav "laws"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M4 4h5.5v12H4zM10.5 4H16v12h-5.500z"/></svg>Laws</a>
@@ -29,29 +30,19 @@
   <a class="n" href="/sources" {{if eq .Nav "sources"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M10 3 3 6.500h14zM4.500 8v6M8 8v6M12 8v6M15.500 8v6M3 16.500h14"/></svg>Sources</a>
   {{if .User.IsAdmin}}<a class="n" href="/admin" {{if eq .Nav "admin"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.500"/><path d="M10 3v2.500M10 14.500V17M3 10h2.500M14.500 10H17M5 5l1.800 1.800M13.200 13.200 15 15M15 5l-1.800 1.800M6.800 13.200 5 15"/></svg>Admin</a>{{end}}
   <div class="sub"><h2>Subjects</h2>{{$p := .Path}}{{range laws}}<a class="n" href="/laws/{{.Key}}" {{if eq $p (printf "/laws/%s" .Key)}}aria-current="page"{{end}}>{{.Short}}</a>{{end}}</div>
-</nav>
+  </nav>
+  <div class="foot">{{template "theme-button"}}{{template "account" .}}</div>
+</div>
 <div class="app">
 <header class="top">
-  <a class="brand" href="/" aria-label="{{.Site}}, home"><svg viewBox="9 4 14 24" aria-hidden="true"><path d="M20.99 22.71Q20.99 24.04 20.31 25Q19.64 25.96 18.43 26.48Q17.22 27 15.64 27Q14.38 27 13.12 26.62Q11.87 26.24 10.84 25.3L12.47 23.31Q13.11 23.92 13.91 24.27Q14.71 24.61 15.68 24.61Q16.83 24.61 17.51 24.15Q18.19 23.68 18.19 22.83Q18.19 22.31 17.93 21.95Q17.68 21.59 17.16 21.32Q16.64 21.06 15.86 20.84L14.01 20.32Q12.62 19.92 11.78 19.33Q10.93 18.74 10.56 18.02Q10.2 17.3 10.2 16.54Q10.2 15.41 10.87 14.5Q11.55 13.58 12.92 13.01V12.65Q12.05 12.08 11.52 11.21Q10.99 10.34 10.99 9.2Q10.99 7.86 11.67 6.92Q12.36 5.99 13.55 5.49Q14.75 5 16.32 5Q17.6 5 18.86 5.37Q20.13 5.75 21.16 6.7L19.5 8.69Q18.86 8.08 18.09 7.73Q17.33 7.39 16.26 7.39Q15.17 7.39 14.48 7.81Q13.79 8.22 13.79 9.1Q13.79 9.59 14.05 9.95Q14.31 10.3 14.83 10.56Q15.34 10.82 16.12 11.04L17.96 11.55Q19.38 11.94 20.22 12.54Q21.07 13.14 21.44 13.86Q21.8 14.58 21.8 15.37Q21.8 16.5 21.13 17.42Q20.45 18.33 19.06 18.9V19.23Q19.95 19.81 20.47 20.68Q20.99 21.55 20.99 22.71ZM19.02 16.33Q19.02 15.82 18.81 15.39Q18.6 14.95 18.1 14.6Q17.59 14.26 16.72 14.01L14.9 13.51Q14.7 13.46 14.5 13.4Q14.29 13.33 14.09 13.25Q13.56 13.75 13.26 14.33Q12.96 14.91 12.96 15.58Q12.96 16.34 13.46 16.91Q13.95 17.48 15.26 17.86L17.08 18.36Q17.28 18.41 17.49 18.49Q17.71 18.57 17.9 18.64Q18.43 18.12 18.73 17.55Q19.02 16.99 19.02 16.33Z"/></svg><span>{{.Site}}</span></a>
+  <a class="brand" href="/" aria-label="{{.Site}}, home">{{.Site}}</a>
   <form class="find" action="/search" method="get" role="search">
     <svg class="i" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 4 4"/></svg>
     <input id="q" name="q" type="search" value="{{.Query}}" placeholder="Search words, a section or a number" autocomplete="off" spellcheck="false" aria-label="Search"
       hx-get="/api/suggest" hx-trigger="input changed delay:120ms" hx-target="#suggest" hx-swap="innerHTML" hx-sync="this:replace">
-    <kbd>/</kbd>
     <div id="suggest" class="suggest" role="listbox" aria-label="Suggestions"></div>
   </form>
-  <nav class="acct">
-    {{if .User}}
-    <details class="menu"><summary aria-label="Account menu"><span class="avatar" aria-hidden="true">{{slice (printf "%s?" .User.Label) 0 1}}</span></summary>
-      <div class="pop">
-        <p class="who">{{.User.Label}}<small>{{if .User.BreakGlass}}environment admin{{else}}{{.User.Role}}{{end}}</small></p>
-        {{if not .User.BreakGlass}}<a href="/account">Account</a>{{end}}
-        {{if .User.IsAdmin}}<a href="/admin">Admin</a>{{end}}
-        <div class="themes" role="group" aria-label="Theme"><button type="button" data-set-theme="system">Auto</button><button type="button" data-set-theme="light">Light</button><button type="button" data-set-theme="dark">Dark</button><button type="button" data-set-theme="oled">Black</button></div>
-        <form method="post" action="/logout"><button class="plain">Sign out</button></form>
-      </div></details>
-    {{else}}<a class="btn small" href="/login">Sign in</a>{{end}}
-  </nav>
+  <div class="topacts">{{template "theme-button"}}{{template "account" .}}</div>
 </header>
 <main id="main" tabindex="-1">
   {{if .ReadOnly}}<p class="banner">This copy is read-only while the app is being updated. Reading and search work; changes resume in a moment.</p>{{end}}
@@ -62,7 +53,15 @@
 </div>{{end}}
 </body></html>{{end}}
 
-{{define "doc-row"}}<li class="row" data-doc="{{.ID}}"><a href="{{.URL}}"><span class="law">{{.LawShort}}</span><span class="t">{{.Title}}</span><span class="k">{{.KindName}}{{if .Number}} <b>{{.Number}}</b>{{end}}</span>{{if .Authority}}<span class="by">{{.Authority}}</span>{{end}}</a></li>{{end}}
+{{define "doc-row"}}<li class="row" data-doc="{{.ID}}"><a href="{{.URL}}"><span class="t">{{.Title}}</span><span class="k"><span class="law">{{.LawShort}}, </span>{{.Cite}}{{if .Authority}}, {{.Authority}}{{end}}</span></a></li>{{end}}
+
+{{define "theme-button"}}<button class="themebtn" type="button" data-toggle-theme><span class="to-dark"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.500 12A7 7 0 0 1 8 3.500a7 7 0 1 0 8.500 8.500z"/></svg><span>Dark mode</span></span><span class="to-light"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.500"/><path d="M10 2.500v1.800M10 15.700v1.800M2.500 10h1.800M15.700 10h1.800M4.700 4.700 6 6M14 14l1.300 1.300M15.300 4.700 14 6M6 14l-1.300 1.300"/></svg><span>Light mode</span></span></button>{{end}}
+
+{{define "account"}}{{if .User}}<details class="menu acct"><summary aria-label="Account menu"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.200"/><path d="M3.800 17c.6-3.200 3-5 6.200-5s5.600 1.800 6.200 5"/></svg><span>{{.User.Label}}</span></summary>
+<div class="pop"><p class="who">{{.User.Label}}<small>{{if .User.BreakGlass}}environment admin{{else}}{{.User.Role}}{{end}}</small></p>
+{{if not .User.BreakGlass}}<a href="/account">Account</a>{{end}}{{if .User.IsAdmin}}<a href="/admin">Admin</a>{{end}}
+<div class="themes" role="group" aria-label="Theme"><button type="button" data-set-theme="light">Light</button><button type="button" data-set-theme="dark">Dark</button><button type="button" data-set-theme="oled">Black</button><button type="button" data-set-theme="system">Device</button></div>
+<form method="post" action="/logout"><button class="plain">Sign out</button></form></div></details>{{else}}<a class="signin" href="/login">Sign in</a>{{end}}{{end}}
 
 {{define "suggest"}}{{range .Items}}<a role="option" href="{{.URL}}"><span>{{.Label}}</span><small>{{.Sub}}</small></a>{{end}}{{if .Q}}<a role="option" class="all" href="/search?q={{.Q}}">Search everything for <b>{{.Q}}</b></a>{{end}}{{end}}
 
@@ -78,7 +77,7 @@
 <form class="stack" hx-post="/d/{{.Doc.ID}}/notes" hx-target="#notes" hx-swap="outerHTML"><textarea name="body" rows="2" placeholder="A note about this document" aria-label="New note"></textarea><button class="btn small">Add note</button></form>
 </div>{{end}}
 
-{{define "preview"}}<header><span class="m"><span class="law law-{{.Doc.Law}}">{{.Doc.LawShort}}</span><span>{{.Doc.KindName}}</span><span>{{date .Doc.Date}}</span></span><h2><a href="{{.Doc.URL}}{{if .Q}}?q={{.Q}}&amp;page={{.Page}}{{end}}">{{.Doc.Title}}</a></h2>{{if .Doc.Number}}<p class="num">{{.Doc.Number}}</p>{{end}}</header>
+{{define "preview"}}<header><h2><a href="{{.Doc.URL}}{{if .Q}}?q={{.Q}}&amp;page={{.Page}}{{end}}">{{.Doc.Title}}</a></h2><p class="m"><span>{{.Doc.Cite}}</span><span>{{.Doc.LawShort}}</span><time>{{date .Doc.Date}}</time></p></header>
 {{if .Related}}<ul class="rel">{{range .Related}}<li><span class="tag">{{.RelationLabel}}</span> <a href="{{.URL}}">{{if .Number}}{{.Number}}{{else}}{{trunc 60 .Title}}{{end}}</a></li>{{end}}</ul>{{end}}
 {{if .Text}}<p class="dim">Page {{.Page}}{{if .File.Pages}} of {{.File.Pages}}{{end}}</p><div class="prose">{{.Text}}</div>{{else}}<p class="dim">No text yet. Open the document to see the original.</p>{{end}}{{end}}
 
@@ -88,9 +87,9 @@
 {{if .Suggest}}<span>Showing results for <a href="/search?{{qs $d.V "q" .Suggest}}"><b>{{.Suggest}}</b></a></span>{{end}}</p>
 {{end}}
 {{if $d.Chips}}<p class="chips">{{range $d.Chips}}<a class="chip" href="/search?{{qs $d.V .Key ""}}" aria-label="Remove filter {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}</p>{{end}}
-{{if .Exact}}<ol class="hits exact">{{range .Exact}}<li class="hit" data-doc="{{.Doc.ID}}"><a href="{{.Doc.URL}}"><span class="t">{{.Doc.Title}}</span></a><p class="m"><span class="tag">exact</span>{{if .Doc.Number}}<b>{{.Doc.Number}}</b>{{end}}<span class="law law-{{.Doc.Law}}">{{.Doc.LawShort}}</span><span>{{.Doc.KindName}}</span><time>{{date .Doc.Date}}</time></p></li>{{end}}</ol>{{end}}
+{{if .Exact}}<ol class="hits exact">{{range .Exact}}<li class="hit" data-doc="{{.Doc.ID}}"><a href="{{.Doc.URL}}"><span class="t">{{.Doc.Title}}</span></a><p class="m"><span>{{.Doc.Cite}}</span><span>{{.Doc.LawShort}}</span><time>{{date .Doc.Date}}</time></p></li>{{end}}</ol>{{end}}
 <ol class="hits">{{range .Hits}}<li class="hit" data-doc="{{.Doc.ID}}" data-page="{{.Page}}" data-file="{{.SHA}}"><a href="{{.Doc.URL}}?{{if $d.Q.Raw}}q={{$d.Q.Raw}}&amp;{{end}}{{if gt .Page 0}}page={{.Page}}{{end}}{{if .SHA}}&amp;file={{.SHA}}{{end}}"><span class="t">{{.Doc.Title}}</span></a>
-<p class="m">{{if .Doc.Number}}<b>{{.Doc.Number}}</b>{{end}}<span class="law law-{{.Doc.Law}}">{{.Doc.LawShort}}</span><span>{{.Doc.KindName}}</span>{{if .Doc.Authority}}<span>{{trunc 40 .Doc.Authority}}</span>{{end}}<time>{{date .Doc.Date}}</time>{{if gt .Page 1}}<span>p. {{.Page}}</span>{{end}}{{if eq .Method "ocr"}}<span class="tag" title="Read from a scan">scan</span>{{end}}</p>
+<p class="m"><span>{{.Doc.Cite}}</span><span>{{.Doc.LawShort}}</span>{{if and .Doc.Authority (ne .Doc.Authority .Doc.LawShort)}}<span>{{.Doc.Authority}}</span>{{end}}{{if .Doc.Date}}<time>{{date .Doc.Date}}</time>{{end}}{{if gt .Page 1}}<span>page {{.Page}}</span>{{end}}{{if eq .Method "ocr"}}<span class="tag" title="Read from a scan">scan</span>{{end}}</p>
 {{if .Snippet}}<p class="s">{{.Snippet}}</p>{{end}}</li>{{end}}</ol>
 {{if and (or $d.Q.Raw (not $d.Q.Filters.Empty)) (not .Hits) (not .Exact)}}<div class="empty"><h2>Nothing found</h2><p>Try fewer words, remove a filter, or search for a number such as <code>G.S.R. 1006(E)</code>.</p></div>{{end}}
 {{if gt $d.Pages 1}}<nav class="pager" aria-label="Pages">{{if gt $d.Q.Page 1}}<a class="btn small" rel="prev" href="/search?{{qs $d.V "page" (printf "%d" (sub $d.Q.Page 1))}}">Previous</a>{{end}}<span>Page {{$d.Q.Page}}</span>{{if and (lt $d.Q.Page $d.Pages) (lt $d.Q.Page 50)}}<a class="btn small" rel="next" href="/search?{{qs $d.V "page" (printf "%d" (add $d.Q.Page 1))}}">Next</a>{{end}}</nav>{{end}}

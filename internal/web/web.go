@@ -130,12 +130,14 @@ func (s *Server) funcs() template.FuncMap {
 			}
 			return strings.ToUpper(s[:1]) + s[1:]
 		},
-		"calm":  model.Calm,
-		"laws":  func() []model.Law { return model.Laws },
-		"kinds": func() []model.Kind { return model.Kinds },
-		"date":  niceDate,
-		"day":   func(d string) string { return dayLabel(d, time.Now().In(s.App.Settings.Location())) },
-		"ago":   ago,
+		"calm":    model.Calm,
+		"laws":    func() []model.Law { return model.Laws },
+		"kinds":   func() []model.Kind { return model.Kinds },
+		"date":    niceDate,
+		"day":     func(d string) string { return dayLabel(d, time.Now().In(s.App.Settings.Location())) },
+		"dayname": func(d string) string { return dayName(d, time.Now().In(s.App.Settings.Location())) },
+		"daydate": func(d string) string { return dayDate(d, time.Now().In(s.App.Settings.Location())) },
+		"ago":     ago,
 		"time": func(t time.Time) string {
 			if t.IsZero() {
 				return "never"
@@ -238,6 +240,29 @@ func dayLabel(s string, now time.Time) string {
 		return t.Format("Mon 2 Jan")
 	}
 	return t.Format("2 Jan 2006")
+}
+
+// dayName and dayDate are the two halves of a day's heading.
+func dayName(s string, now time.Time) string {
+	if l := dayLabel(s, now); l == "Today" || l == "Yesterday" || l == "Tomorrow" {
+		return l
+	}
+	t, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return s
+	}
+	return t.Format("Monday")
+}
+
+func dayDate(s string, now time.Time) string {
+	t, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return ""
+	}
+	if t.Year() == now.Year() {
+		return t.Format("2 January")
+	}
+	return t.Format("2 January 2006")
 }
 
 func ago(t time.Time) string {
@@ -352,10 +377,10 @@ func userOf(r *http.Request) *auth.User {
 
 func (s *Server) page(r *http.Request, title, nav string, data any) Page {
 	p := Page{Title: title, Site: s.App.Settings.Get("site.name"), User: userOf(r), Path: r.URL.Path, Nav: nav, Data: data, R: r, Base: s.App.Cfg.BaseURL,
-		ReadOnly: !s.App.DB.Writable(), Public: s.App.Settings.Bool("site.public"), Notices: s.noticesOn(), Version: s.App.Version, Theme: "system"}
+		ReadOnly: !s.App.DB.Writable(), Public: s.App.Settings.Bool("site.public"), Notices: s.noticesOn(), Version: s.App.Version, Theme: "light"}
 	if c, err := r.Cookie("vk_theme"); err == nil {
 		switch c.Value {
-		case "light", "dark", "oled":
+		case "dark", "oled", "system":
 			p.Theme = c.Value
 		}
 	}

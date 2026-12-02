@@ -237,7 +237,7 @@ The file was 380 MB, about 3.8 GB per million pages if it scales evenly. The tex
 
 ## 8. UI
 
-Calm, dense, fast. Light, dark and OLED themes, good on phones, keyboard first. Neutral surfaces, hairlines, one accent; IBM Plex Sans for the app and Source Serif for the text of the law, both self-hosted.
+Calm, dense, fast. Light by default, with dark and OLED themes, good on phones, keyboard first. Neutral surfaces, hairlines, one accent; Source Sans for the app and Source Serif for headings and the text of the law, both self-hosted.
 
 - **Home:** today's documents by law, "what changed this week", due dates ahead, saved-search hits.
 - **Search:** results with filters at the side, preview pane, `j/k` movement.

@@ -90,4 +90,4 @@ make live SOURCE=egazette       # one run against the real site, storing nothing
 
 `make check` includes a golden set (110 real documents, 51 queries) and an OCR error-rate test. The Hindi half of the latter needs Tesseract's Hindi data.
 
-Go, SQLite with FTS5, Litestream, server-rendered pages, a little JavaScript. No Node. Fonts: IBM Plex Sans and Source Serif 4, both under the SIL Open Font License.
+Go, SQLite with FTS5, Litestream, server-rendered pages, a little JavaScript. No Node. Fonts: Source Sans 3, Source Serif 4 and IBM Plex Sans Devanagari, both under the SIL Open Font License.

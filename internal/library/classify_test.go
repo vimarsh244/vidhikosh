@@ -50,3 +50,19 @@ func TestNumberedKinds(t *testing.T) {
 		t.Errorf("%+v", p)
 	}
 }
+
+func TestCiteAndByLaw(t *testing.T) {
+	for _, c := range []struct{ kind, number, want string }{
+		{"circular", "34/2026", "Circular 34/2026"},
+		{"instruction", "Instruction No.25/2026-Customs", "Instruction No.25/2026-Customs"},
+		{"judgment", "", "Judgment"},
+	} {
+		if got := (Document{Kind: c.kind, Number: c.number}).Cite(); got != c.want {
+			t.Errorf("%q: got %q, want %q", c.number, got, c.want)
+		}
+	}
+	g := DayGroup{Docs: []Document{{ID: 1, Law: "customs"}, {ID: 2, Law: "gst"}, {ID: 3, Law: "customs"}}}.ByLaw()
+	if len(g) != 2 || g[0].Law != "gst" || len(g[1].Docs) != 2 || g[1].Docs[0].ID != 1 {
+		t.Errorf("by law: %+v", g)
+	}
+}

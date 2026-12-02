@@ -86,6 +86,18 @@ func (d Document) URL() string { return fmt.Sprintf("/d/%d/%s", d.ID, d.Slug) }
 // KindName is for display.
 func (d Document) KindName() string { return model.KindName(d.Kind) }
 
+// Cite is the kind and number as one phrase, without saying the kind twice.
+func (d Document) Cite() string {
+	k := d.KindName()
+	switch {
+	case d.Number == "":
+		return k
+	case strings.Contains(strings.ToLower(d.Number), strings.ToLower(k)):
+		return d.Number
+	}
+	return k + " " + d.Number
+}
+
 // LawShort is for display.
 func (d Document) LawShort() string { return model.LawShort(d.Law) }
 

@@ -5,6 +5,12 @@
 
   // Theme, kept in a cookie so the server sends the right one first time.
   const marks = () => $$("[data-set-theme]").forEach(b => b.setAttribute("aria-pressed", b.dataset.setTheme === document.documentElement.dataset.theme));
+  const isDark = () => { const t = document.documentElement.dataset.theme; return t === "dark" || t === "oled" || (t === "system" && matchMedia("(prefers-color-scheme:dark)").matches); };
+  const setTheme = (t) => {
+    document.documentElement.dataset.theme = t;
+    document.cookie = `vk_theme=${t};path=/;max-age=31536000;samesite=lax`;
+    marks();
+  };
   marks();
 
   let toastTimer;
@@ -19,12 +25,8 @@
 
   document.addEventListener("click", async (e) => {
     const t = e.target.closest("[data-set-theme]");
-    if (t) {
-      document.documentElement.dataset.theme = t.dataset.setTheme;
-      document.cookie = `vk_theme=${t.dataset.setTheme};path=/;max-age=31536000;samesite=lax`;
-      marks();
-      return;
-    }
+    if (t) return setTheme(t.dataset.setTheme);
+    if (e.target.closest("[data-toggle-theme]")) return setTheme(isDark() ? "light" : "dark");
     const c = e.target.closest("[data-copy]");
     if (c) {
       try { await navigator.clipboard.writeText(c.dataset.copy); toast("Copied"); }

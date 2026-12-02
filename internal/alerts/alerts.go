@@ -270,7 +270,7 @@ func (a *Service) Digest(ctx context.Context) error {
 			fmt.Fprintf(&text, "%s\n%s/search?%s\n\n", p.s.name, a.Base, p.s.query)
 			fmt.Fprintf(&rich, `<h2 style="font-size:16px;margin:24px 0 8px"><a href="%s" style="color:#1f4b8f">%s</a></h2><ul style="padding-left:18px;margin:0">`, html.EscapeString(a.Base+"/search?"+p.s.query), html.EscapeString(p.s.name))
 			for _, d := range p.docs {
-				meta := strings.Join(nonEmpty(d.LawShort(), d.KindName(), d.Number, d.Date), " · ")
+				meta := strings.Join(nonEmpty(d.LawShort(), d.Cite(), d.Date), ", ")
 				fmt.Fprintf(&text, "- %s\n  %s\n  %s\n", d.Title, meta, a.Base+d.URL())
 				fmt.Fprintf(&rich, `<li style="margin:0 0 10px"><a href="%s" style="color:#1f4b8f">%s</a><br><span style="color:#666;font-size:13px">%s</span></li>`, html.EscapeString(a.Base+d.URL()), html.EscapeString(d.Title), html.EscapeString(meta))
 			}

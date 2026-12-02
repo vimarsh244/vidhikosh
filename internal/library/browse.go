@@ -7,12 +7,44 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/vimarsh244/vidhikosh/internal/model"
 )
 
 // DayGroup is a day's documents.
 type DayGroup struct {
 	Date string
 	Docs []Document
+}
+
+// LawGroup is a subject's documents.
+type LawGroup struct {
+	Law  string
+	Docs []Document
+}
+
+// ByLaw splits a day by subject, in the order the subjects are listed.
+func (g DayGroup) ByLaw() []LawGroup {
+	by := map[string][]Document{}
+	for _, d := range g.Docs {
+		by[d.Law] = append(by[d.Law], d)
+	}
+	var out []LawGroup
+	for _, l := range model.Laws {
+		if by[l.Key] != nil {
+			out = append(out, LawGroup{l.Key, by[l.Key]})
+			delete(by, l.Key)
+		}
+	}
+	var rest []string
+	for k := range by {
+		rest = append(rest, k)
+	}
+	sort.Strings(rest)
+	for _, k := range rest {
+		out = append(out, LawGroup{k, by[k]})
+	}
+	return out
 }
 
 // Latest groups the newest documents by date. Details-only entries are left

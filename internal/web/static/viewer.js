@@ -187,7 +187,7 @@ async function device(p) {
   if (!i || !i.needs_ocr || i.local || (i.text && i.method === "text") || reading || !p.canvas || p.n !== current) return;
   reading = true;
   const badge = document.createElement("span");
-  badge.className = "badge"; badge.textContent = "Reading this page on your device…";
+  badge.className = "badge"; badge.textContent = "Reading this page on your device";
   p.sheet.append(badge);
   try {
     if (!window.Tesseract) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/static/vendor/tesseract/tesseract.min.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
@@ -304,7 +304,7 @@ if (el.dataset.user === "true") {
       }
       const cp = document.createElement("button");
       cp.textContent = "Copy with page";
-      cp.onclick = async () => { await navigator.clipboard.writeText(`“${t}” (${document.title.split(" · ")[0]}, p. ${row.dataset.n})`); toast("Copied"); drop(); };
+      cp.onclick = async () => { await navigator.clipboard.writeText(`“${t}” (${document.title.split(" | ")[0]}, p. ${row.dataset.n})`); toast("Copied"); drop(); };
       bar.append(cp);
       document.body.append(bar);
       bar.style.left = Math.max(8, Math.min(innerWidth - bar.offsetWidth - 8, b.left + b.width / 2 - bar.offsetWidth / 2)) + scrollX + "px";
@@ -314,7 +314,7 @@ if (el.dataset.user === "true") {
 }
 
 setView(view, true);
-if (query) search(query, !+el.dataset.page);
+if (query) { search(query, false); if (!+el.dataset.page && matches[0]?.n > 1) next(1); }
 if (+el.dataset.page > 1) go(+el.dataset.page);
 else if (/^#p\d+$/.test(location.hash)) go(+location.hash.slice(2));
 else where();
