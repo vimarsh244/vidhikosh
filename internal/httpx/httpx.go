@@ -302,9 +302,9 @@ func (s *Session) Get(ctx context.Context, u string) (*Response, error) {
 	return ok200(s.Do(ctx, "GET", u, nil, nil))
 }
 
-// PostForm sends a form and requires status 200.
+// PostForm sends a form back to the page it came from and requires status 200.
 func (s *Session) PostForm(ctx context.Context, u string, f url.Values) (*Response, error) {
-	return ok200(s.Do(ctx, "POST", u, []byte(f.Encode()), http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}))
+	return ok200(s.Do(ctx, "POST", u, []byte(f.Encode()), http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Referer": {u}}))
 }
 
 // PostJSON sends JSON and requires status 200.

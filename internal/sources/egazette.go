@@ -257,10 +257,11 @@ func egWanted(list string, it Item) bool {
 
 var ist = time.FixedZone("IST", 5*3600+1800)
 
-// hiddenFields collects the state an ASP.NET form must send back.
+// hiddenFields collects what a browser would send back with an ASP.NET form:
+// its hidden state and the text boxes as filled in.
 func hiddenFields(doc *goquery.Document) url.Values {
 	f := url.Values{}
-	doc.Find("form input[type=hidden]").Each(func(_ int, i *goquery.Selection) {
+	doc.Find("form input[type=hidden], form input[type=text]").Each(func(_ int, i *goquery.Selection) {
 		if n, ok := i.Attr("name"); ok {
 			f.Set(n, i.AttrOr("value", ""))
 		}

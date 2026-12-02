@@ -62,7 +62,7 @@ func itPages(ctx context.Context, e *Env, from, to int, emit Emit) error {
 	for p := from; p < to; p++ {
 		u := itNews
 		if p > 0 {
-			u += "?page=" + strconv.Itoa(p)
+			u += "?page=%2C" + strconv.Itoa(p) // the second pager on the page
 		}
 		r, err := s.Get(ctx, u)
 		if err != nil {
