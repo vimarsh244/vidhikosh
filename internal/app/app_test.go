@@ -49,7 +49,7 @@ func html(s string) sources.RawFile {
 func newApp(t *testing.T, dir string, fs ...fake) *App {
 	t.Helper()
 	cfg := config.Config{BaseURL: "http://localhost", SecretKey: strings.Repeat("k", 40), CacheDir: dir, StorageDriver: "local", OCRWorkers: 2, FetchUserAgent: "test"}
-	a, err := New(cfg, "test", slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
+	a, err := New(cfg, "test", slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,5 +254,17 @@ func TestScanIsReadAndFound(t *testing.T) {
 	p, err := a.Lib.PageDetail(ctx, fs[0].SHA, 1)
 	if err != nil || len(p.Words) < 100 {
 		t.Fatal(err, len(p.Words))
+	}
+}
+
+func TestSameTitleTwice(t *testing.T) {
+	a := newApp(t, t.TempDir())
+	defer a.Stop(context.Background())
+	f := fake{key: "src", items: []sources.Item{
+		{SourceID: "1", Kind: "circular", Title: "Corrigendum", IssuedOn: "2026-01-01", ListOnly: true},
+		{SourceID: "2", Kind: "circular", Title: "Corrigendum", IssuedOn: "2026-02-01", ListOnly: true},
+	}}
+	if found, added := a.ingest(t, f); found != 2 || added != 2 {
+		t.Fatalf("found %d, added %d", found, added)
 	}
 }

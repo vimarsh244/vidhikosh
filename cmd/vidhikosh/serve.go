@@ -12,8 +12,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/vimarsh244/vidhikosh/internal/agent"
 	"github.com/vimarsh244/vidhikosh/internal/app"
 	"github.com/vimarsh244/vidhikosh/internal/config"
+	"github.com/vimarsh244/vidhikosh/internal/httpx"
 	"github.com/vimarsh244/vidhikosh/internal/web"
 )
 
@@ -27,9 +29,9 @@ func serve() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	if cfg.Mode == "agent" {
-		return errors.New("agent mode is not built yet")
+		return runAgent(ctx, cfg, log)
 	}
-	a, err := app.New(cfg, version, log, nil)
+	a, err := app.New(cfg, version, log)
 	if err != nil {
 		return err
 	}
@@ -83,6 +85,16 @@ func serve() error {
 	}
 	log.Info("stopped")
 	return out
+}
+
+// runAgent fetches for an app elsewhere.
+func runAgent(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	c, err := httpx.New(httpx.Options{UserAgent: cfg.FetchUserAgent})
+	if err != nil {
+		return err
+	}
+	log.Info("agent started", "app", cfg.AgentURL)
+	return (&agent.Agent{App: cfg.AgentURL, Token: cfg.AgentToken, Fetch: c.Direct(), Log: log, Work: 4}).Run(ctx)
 }
 
 func healthcheck() error {

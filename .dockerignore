@@ -1,0 +1,6 @@
+.git
+bin
+cache
+*.db
+.env
+docs

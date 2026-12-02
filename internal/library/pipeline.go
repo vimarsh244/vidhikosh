@@ -125,9 +125,9 @@ func (l *Library) fetch(ctx context.Context, p fetchJob, resolve SourceResolver)
 		switch {
 		case ctx.Err() != nil:
 			return ctx.Err()
-		case errors.Is(err, sources.ErrGone), errors.Is(err, httpx.ErrRobots), errors.Is(err, httpx.ErrTooLarge):
+		case errors.Is(err, sources.ErrGone), errors.Is(err, httpx.ErrTooLarge):
 			return fail("failed")
-		case errors.Is(err, sources.ErrNeedsPerson):
+		case errors.Is(err, sources.ErrNeedsPerson), errors.Is(err, httpx.ErrRobots):
 			l.DB.Exec(ctx, `INSERT OR IGNORE INTO human_queue(source,source_id,title,detail,official_url,date,document_id,created_at) VALUES(?,?,?,?,?,?,?,?)`,
 				p.Source, p.SourceID, it.Title, err.Error(), firstURL(it), sortDate(it.IssuedOn, it.PublishedOn), id, time.Now().Unix())
 			return fail("failed")

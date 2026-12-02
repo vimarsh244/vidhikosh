@@ -28,7 +28,11 @@ type Info struct {
 	Check           string // an address the source check page fetches
 	CheckWant       string // text or magic bytes the reply must contain
 	Priority        int    // download priority
+	Options         []Option
 }
+
+// Option is a setting only one source has, edited on its admin page.
+type Option struct{ Key, Label, Help string }
 
 // FileRef is one official file.
 type FileRef struct {

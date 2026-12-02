@@ -1,0 +1,38 @@
+# For Coolify: one service, no volume. Everything lasting is in the bucket.
+services:
+  vidhikosh:
+    build:
+      context: .
+      args:
+        VERSION: ${SOURCE_COMMIT:-dev}
+    restart: unless-stopped
+    init: true
+    # Long enough for the last sync.
+    stop_grace_period: 2m30s
+    expose:
+      - "8080"
+    environment:
+      BASE_URL: ${BASE_URL:?set the public address}
+      SECRET_KEY: ${SECRET_KEY:?openssl rand -hex 32}
+      # Coolify's proxy reaches the app from its own network.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      S3_PATH_STYLE: ${S3_PATH_STYLE:-true}
+      S3_PREFIX: ${S3_PREFIX:-}
+      MIRROR_S3_ENDPOINT: ${MIRROR_S3_ENDPOINT:-}
+      MIRROR_S3_REGION: ${MIRROR_S3_REGION:-auto}
+      MIRROR_S3_BUCKET: ${MIRROR_S3_BUCKET:-}
+      MIRROR_S3_ACCESS_KEY: ${MIRROR_S3_ACCESS_KEY:-}
+      MIRROR_S3_SECRET_KEY: ${MIRROR_S3_SECRET_KEY:-}
+      MIRROR_S3_PATH_STYLE: ${MIRROR_S3_PATH_STYLE:-true}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      OCR_WORKERS: ${OCR_WORKERS:-2}
+      FETCH_USER_AGENT: ${FETCH_USER_AGENT:-}
+      NOTICES_ENABLED: ${NOTICES_ENABLED:-false}

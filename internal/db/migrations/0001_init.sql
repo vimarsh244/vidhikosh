@@ -78,7 +78,7 @@ CREATE TABLE source_checks (
 
 CREATE TABLE documents (
   id INTEGER PRIMARY KEY,
-  slug TEXT NOT NULL UNIQUE,
+  slug TEXT NOT NULL,
   kind TEXT NOT NULL,                  -- notification | circular | order | act | rule | form | judgment | gazette | ...
   title TEXT NOT NULL,
   number TEXT NOT NULL DEFAULT '',

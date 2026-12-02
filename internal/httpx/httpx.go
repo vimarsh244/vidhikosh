@@ -146,6 +146,14 @@ func (c *Client) raw(h string) http.RoundTripper {
 	return c.direct
 }
 
+// Direct makes single requests with the same network rules but without
+// delays and robots.txt, which the app applies before it asks the agent.
+func (c *Client) Direct() http.RoundTripper { return directly{c} }
+
+type directly struct{ c *Client }
+
+func (d directly) RoundTrip(r *http.Request) (*http.Response, error) { return d.c.send(r) }
+
 // SetDelay sets the gap between requests to a host.
 func (c *Client) SetDelay(h string, d time.Duration) {
 	x := c.hostFor(h)

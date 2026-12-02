@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vimarsh244/vidhikosh/internal/agent"
 	"github.com/vimarsh244/vidhikosh/internal/alerts"
 	"github.com/vimarsh244/vidhikosh/internal/config"
 	"github.com/vimarsh244/vidhikosh/internal/db"
@@ -39,6 +40,7 @@ type App struct {
 	Index    *search.Index
 	Runner   *runner.Runner
 	Alerts   *alerts.Service
+	Relay    *agent.Relay
 	Started  time.Time
 	// Background runs while this instance is the writer.
 	Background []func(ctx context.Context)
@@ -52,9 +54,10 @@ type App struct {
 }
 
 // New builds an App without starting it.
-func New(cfg config.Config, version string, log *slog.Logger, relay httpx.Relay) (*App, error) {
+func New(cfg config.Config, version string, log *slog.Logger) (*App, error) {
 	a := &App{Cfg: cfg, Version: version, Log: log, DB: db.New(), Fatal: make(chan error, 1), Started: time.Now()}
 	a.Settings = settings.New(a.DB, cfg.SecretKey)
+	a.Relay = agent.NewRelay(a.Settings.Get)
 	if err := os.MkdirAll(cfg.CacheDir, 0o750); err != nil {
 		return nil, err
 	}
@@ -71,7 +74,7 @@ func New(cfg config.Config, version string, log *slog.Logger, relay httpx.Relay)
 		a.Store = l
 	}
 	var err error
-	if a.Client, err = httpx.New(httpx.Options{UserAgent: cfg.FetchUserAgent, Relay: relay}); err != nil {
+	if a.Client, err = httpx.New(httpx.Options{UserAgent: cfg.FetchUserAgent, Relay: a.Relay}); err != nil {
 		return nil, err
 	}
 	a.Queue = jobs.New(a.DB, log)
@@ -160,6 +163,7 @@ func (a *App) periodic(ctx context.Context) {
 		defer a.busy.Delete(k)
 		a.record(ctx, k, f(ctx))
 	}
+	do("duedates", 24*time.Hour, a.dueDates)
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
@@ -177,6 +181,7 @@ func (a *App) periodic(ctx context.Context) {
 		}
 		do("parquet", a.Settings.Duration("sync.parquet"), a.ExportParquet)
 		do("orphans", 7*24*time.Hour, a.CheckOrphans)
+		do("duedates", 24*time.Hour, a.dueDates)
 		do("tidy", 24*time.Hour, a.tidy)
 	}
 }
@@ -189,6 +194,12 @@ func (a *App) RestoreTest(ctx context.Context) error {
 	}
 	a.Settings.SetState(ctx, "restoretest.size", fmt.Sprint(n))
 	return nil
+}
+
+// dueDates keeps a year of usual dates ahead.
+func (a *App) dueDates(ctx context.Context) error {
+	_, err := a.Lib.GenerateDue(ctx, time.Now().In(a.Settings.Location()), 13)
+	return err
 }
 
 // tidy trims logs and superseded change records.

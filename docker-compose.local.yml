@@ -1,0 +1,27 @@
+# A try-out on your own machine, with a small S3 server beside the app:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
+services:
+  vidhikosh:
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      BASE_URL: http://localhost:8080
+      SECRET_KEY: ${SECRET_KEY:-local-only-local-only-local-only-00}
+      STORAGE_DRIVER: s3
+      S3_ENDPOINT: http://s3:7070
+      S3_REGION: us-east-1
+      S3_BUCKET: vidhikosh
+      S3_ACCESS_KEY: localkey
+      S3_SECRET_KEY: localsecret123
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin-local}
+    depends_on:
+      - s3
+  s3:
+    image: versity/versitygw:latest
+    # A folder is a bucket.
+    entrypoint: ["sh", "-c", "mkdir -p /data/vidhikosh && exec versitygw --access localkey --secret localsecret123 posix /data"]
+    volumes:
+      - s3:/data
+volumes:
+  s3:

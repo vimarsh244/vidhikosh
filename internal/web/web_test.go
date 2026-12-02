@@ -38,7 +38,7 @@ func newSite(t *testing.T) *site {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.ServeHTTP(w, r) }))
 	t.Cleanup(srv.Close)
 	cfg := config.Config{BaseURL: srv.URL, SecretKey: strings.Repeat("k", 40), CacheDir: t.TempDir(), StorageDriver: "local", OCRWorkers: 1, FetchUserAgent: "test", AdminUsername: "admin", AdminPassword: "break-glass-password"}
-	a, err := app.New(cfg, "test", slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
+	a, err := app.New(cfg, "test", slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

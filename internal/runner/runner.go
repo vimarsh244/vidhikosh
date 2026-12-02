@@ -577,6 +577,15 @@ func (r *Runner) Update(ctx context.Context, key string, enabled bool, every, de
 	return r.DB.ExecUrgent(ctx, `UPDATE sources SET enabled=?, schedule_minutes=?, delay_ms=? WHERE key=?`, enabled, int(every.Minutes()), delay.Milliseconds(), key)
 }
 
+// SetOptions stores the settings only this source has.
+func (r *Runner) SetOptions(ctx context.Context, key string, v map[string]string) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return r.DB.ExecUrgent(ctx, `UPDATE sources SET config=? WHERE key=?`, string(b), key)
+}
+
 // SaveCustom adds or changes a source made in admin.
 func (r *Runner) SaveCustom(ctx context.Context, key, kind, name string, cfg map[string]string) (string, error) {
 	if kind != "feed" && kind != "listing" {

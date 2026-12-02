@@ -284,7 +284,7 @@ func (s *Server) adminSource(w http.ResponseWriter, r *http.Request) {
 	per.Close()
 	var failed []jobRow
 	failed, _ = s.jobRows(ctx, `kind='fetch' AND state='failed' AND key LIKE ?`, row.Key+"|%")
-	s.adminPage(w, r, "admin_source", row.Name, "sources", map[string]any{"S": views[0], "Info": s.App.Runner.Info(row), "Runs": runs, "Days": days, "Most": most, "CanBackfill": s.App.Runner.CanBackfill(row), "Failed": failed,
+	s.adminPage(w, r, "admin_source", row.Name, "sources", map[string]any{"Options": s.App.Runner.Info(row).Options, "S": views[0], "Info": s.App.Runner.Info(row), "Runs": runs, "Days": days, "Most": most, "CanBackfill": s.App.Runner.CanBackfill(row), "Failed": failed,
 		"DefFrom": map[string]string{"egazette": "2015-01-01"}[row.Key], "Today": time.Now().Format("2006-01-02")})
 }
 
@@ -338,6 +338,13 @@ func (s *Server) adminSaveSource(w http.ResponseWriter, r *http.Request) {
 			err = errors.New("write times like 2h, 30m or 1.5s")
 		} else {
 			err = s.App.Runner.Update(ctx, key, r.FormValue("enabled") != "", every, delay)
+			if opts := s.App.Runner.Info(row).Options; err == nil && len(opts) > 0 {
+				v := map[string]string{}
+				for _, o := range opts {
+					v[o.Key] = model.Trunc(strings.TrimSpace(r.FormValue("o."+o.Key)), 2000)
+				}
+				err = s.App.Runner.SetOptions(ctx, key, v)
+			}
 		}
 	}
 	if err == nil {

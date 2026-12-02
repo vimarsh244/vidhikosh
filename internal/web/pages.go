@@ -49,6 +49,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /inbox/{id}/ignore", s.editor(s.ignoreHuman))
 	m.HandleFunc("POST /calendar", s.editor(s.saveDue))
 	m.HandleFunc("POST /calendar/{id}/delete", s.editor(s.deleteDue))
+	m.HandleFunc("POST /calendar/{id}/extend", s.editor(s.extendDue))
 	m.HandleFunc("GET /d/{id}/edit", s.editor(s.editDoc))
 	m.HandleFunc("POST /d/{id}/edit", s.editor(s.saveDoc))
 	m.HandleFunc("GET /manifest.webmanifest", s.manifest)
@@ -60,6 +61,8 @@ func (s *Server) routes() {
 		fmt.Fprint(w, "User-agent: *\nDisallow: /\n")
 	})
 	m.HandleFunc("GET /metrics", s.metrics)
+	m.HandleFunc("POST /api/agent/next", s.App.Relay.Next)
+	m.HandleFunc("POST /api/agent/done/{id}", s.App.Relay.Done)
 	s.accountRoutes()
 	s.adminRoutes()
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { s.fail(w, r, library.ErrNotFound) })
@@ -732,7 +735,12 @@ func (s *Server) calendar(w http.ResponseWriter, r *http.Request) {
 		k := d.Format("2006-01-02")
 		cells = append(cells, cell{k, d.Day(), d.Month() == m.Month(), k == now.Format("2006-01-02"), by[k]})
 	}
-	s.render(w, r, "calendar", s.page(r, "Due dates", "calendar", map[string]any{"Month": m.Format("January 2006"), "Prev": m.AddDate(0, -1, 0).Format("2006-01"), "Next": m.AddDate(0, 1, 0).Format("2006-01"), "Cells": cells, "Due": due, "CanEdit": userOf(r).CanEdit()}))
+	ext, err := s.App.Lib.Extensions(r.Context(), now.AddDate(0, 0, -45).Format("2006-01-02"), 8)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.render(w, r, "calendar", s.page(r, "Due dates", "calendar", map[string]any{"Month": m.Format("January 2006"), "Prev": m.AddDate(0, -1, 0).Format("2006-01"), "Next": m.AddDate(0, 1, 0).Format("2006-01"), "Cells": cells, "Due": due, "M": m.Format("2006-01"), "Extensions": ext, "CanEdit": userOf(r).CanEdit()}))
 }
 
 func (s *Server) saveDue(w http.ResponseWriter, r *http.Request) {
@@ -748,8 +756,28 @@ func (s *Server) saveDue(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteDue(w http.ResponseWriter, r *http.Request) {
-	err := s.App.DB.ExecUrgent(r.Context(), `DELETE FROM due_dates WHERE id=? AND origin='person'`, pathID(r, "id"))
-	s.done(w, r, "/calendar", "Date removed.", err)
+	err := s.App.Lib.RemoveDue(r.Context(), pathID(r, "id"))
+	s.audit(r, "due date removed", r.PathValue("id"))
+	s.done(w, r, backTo(r, "/calendar"), "Date removed.", err)
+}
+
+func (s *Server) extendDue(w http.ResponseWriter, r *http.Request) {
+	on := model.ParseDate(r.FormValue("on"))
+	if on == "" {
+		s.done(w, r, backTo(r, "/calendar"), "", errors.New("a date is needed"))
+		return
+	}
+	err := s.App.Lib.ExtendDue(r.Context(), pathID(r, "id"), on, r.FormValue("doc"))
+	s.audit(r, "due date moved", r.PathValue("id")+" to "+on)
+	s.done(w, r, "/calendar?m="+on[:7], "Date moved.", err)
+}
+
+// backTo keeps the month a person was looking at.
+func backTo(r *http.Request, p string) string {
+	if m := r.FormValue("m"); m != "" {
+		return p + "?m=" + url.QueryEscape(m)
+	}
+	return p
 }
 
 func (s *Server) hsn(w http.ResponseWriter, r *http.Request) {

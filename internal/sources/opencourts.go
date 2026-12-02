@@ -34,12 +34,13 @@ func (o openCourts) Info() Info {
 		Missing: "Matters that cannot be told from the names of the parties. The dataset is updated every two months.",
 		Laws:    []string{"income-tax", "gst", "customs"}, Check: scBucket + "/?list-type=2&prefix=metadata/parquet/&max-keys=2", CheckWant: "ListBucketResult"}
 	if o.high {
+		i.Options = []Option{{"courts", "Courts", "Codes separated by commas, for example 24_17 (Gujarat), 27_1 (Bombay), 7_26 (Delhi). Empty means all."}}
 		i.Key, i.Name, i.Home = "hc-open", "High Courts: judgments", "https://registry.opendata.aws/indian-high-court-judgments/"
 		i.Covers = "Judgments of all High Courts in tax and corporate matters, from the open dataset by Dattam Labs (CC-BY-4.0)."
 		i.Missing = "Matters that cannot be told from the names of the parties. The dataset is updated every quarter."
 		i.Check = hcBucket + "/?list-type=2&prefix=metadata/parquet/&max-keys=2"
 	}
-	i.Schedule, i.Delay, i.Priority = 24*time.Hour, 300*time.Millisecond, 2
+	i.Schedule, i.Delay, i.Priority = 24*time.Hour, 500*time.Millisecond, 2
 	return i
 }
 

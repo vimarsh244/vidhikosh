@@ -89,7 +89,9 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	q("vidhikosh_sources_alarm", `SELECT count(*) FROM sources WHERE enabled=1 AND alarm<>''`)
 	st := s.App.Replica.Status()
 	out["vidhikosh_writer"] = b2f(st.Role == replica.Writer)
-	out["vidhikosh_unsynced_changes"] = float64(st.Unsynced)
+	if st.Replicated {
+		out["vidhikosh_unsynced_changes"] = float64(st.Unsynced)
+	}
 	if !st.LastSync.IsZero() {
 		out["vidhikosh_last_sync_seconds"] = time.Since(st.LastSync).Seconds()
 	}
