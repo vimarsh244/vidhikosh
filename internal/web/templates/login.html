@@ -1,0 +1,9 @@
+{{define "main"}}{{with .Data}}<section class="login card">
+<h1>{{$.Site}}</h1><p class="dim">Indian tax and regulatory documents, from the official originals.</p>
+{{if $.FlashErr}}<p class="banner bad" role="alert">{{$.FlashErr}}</p>{{end}}{{if $.Flash}}<p class="banner ok">{{$.Flash}}</p>{{end}}
+{{range .Providers}}<a class="btn wide" href="/auth/{{.ID}}/start?next={{$.Data.Next}}">{{if .Icon}}<span aria-hidden="true">{{.Icon}}</span>{{end}}Continue with {{.Name}}</a>{{end}}
+{{if .BreakGlass}}<details {{if .Open}}open{{end}}><summary>Environment admin</summary>
+<form class="stack" method="post" action="/login"><input type="hidden" name="next" value="{{.Next}}">
+<label>User name<input name="username" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="btn wide">Sign in</button></form></details>
+{{else if not .Providers}}<p>No way to sign in is set up yet. Set <code>ADMIN_USERNAME</code> and <code>ADMIN_PASSWORD</code> in the environment and restart.</p>{{end}}
+</section>{{end}}{{end}}

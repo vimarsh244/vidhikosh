@@ -1,0 +1,4 @@
+{{define "main"}}{{$d := .Data}}{{template "admin-tabs" $d.Tab}}<h1>Embeddings</h1><p>Adds search by meaning beside search by words. Off by default. Text is sent to the address below, so choose a provider you trust or run Ollama yourself.</p>
+<div class="tiles"><div class="card"><b>{{num $d.Index.Embedded}}</b>of {{num $d.Index.Pages}} pages embedded</div><div class="card"><b>{{num $d.Tokens}}</b>tokens, estimated</div><div class="card"><b>${{$d.Cost}}</b>to embed everything, estimated</div></div>{{with $d.Status}}<p class="banner">{{.}}</p>{{end}}
+{{template "settings-form" (dict "Groups" $d.Groups "Back" "/admin/embeddings")}}
+<form class="inline" method="post" action="/admin/test/embeddings"><button class="btn small">Test</button></form>{{end}}

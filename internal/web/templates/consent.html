@@ -1,0 +1,8 @@
+{{define "main"}}{{$c := .Data.C}}{{$names := .Data.Names}}<section class="login card"><h1>Connect {{$c.Client}}?</h1>
+<p>Signed in as {{$c.Email}}. This app wants to:</p>
+<form method="post" action="/oauth/authorize" class="stack"><input type="hidden" name="request" value="{{$c.Request}}">
+<ul class="scopes">{{range $c.Scopes}}<li>{{if eq . "library:read"}}<span class="tickmark" aria-hidden="true">✓</span> {{index $names .}}{{else}}<label class="tick"><input type="checkbox" name="scope.{{.}}" value="1"> {{index $names .}}</label>{{end}}</li>{{end}}</ul>
+<p class="dim">It cannot change anything. You can disconnect it at any time in your account.</p>
+<p class="dim">{{if $c.Verified}}Identified by <span class="hash">{{$c.ClientURI}}</span>.{{else}}This app chose its own name, so check where it leads.{{end}} You will return to <b>{{$c.Host}}</b>{{if $c.Local}}, an app on this computer{{end}}.</p>
+{{if $c.Local}}<p class="banner">Only continue if you just started this from an app on this computer.</p>{{end}}
+<div class="inline"><button class="btn" name="decision" value="allow">Connect</button><button class="btn small" name="decision" value="deny">Cancel</button></div></form></section>{{end}}

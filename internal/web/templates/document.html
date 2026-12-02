@@ -1,0 +1,40 @@
+{{define "bodyclass"}}wide doc{{end}}
+{{define "head"}}{{if .Data.File.IsPDF}}<script type="module" src="{{asset "viewer.js"}}"></script>{{end}}{{end}}
+{{define "main"}}{{$v := .Data}}{{$d := $v.Doc}}
+<article class="document">
+<header class="dochead">
+<p class="m"><a class="law law-{{$d.Law}}" href="/laws/{{$d.Law}}">{{lawName $d.Law}}</a><span>{{$d.KindName}}</span>{{if $d.Authority}}<span>{{$d.Authority}}</span>{{end}}{{if $d.Date}}<time datetime="{{$d.Date}}">{{date $d.Date}}</time>{{end}}{{if ne $d.Status "active"}}<span class="tag bad">{{$d.Status}}</span>{{end}}{{if $d.Hidden}}<span class="tag bad">hidden</span>{{end}}</p>
+<h1>{{$d.Title}}</h1>{{if $d.Number}}<p class="num">{{$d.Number}}</p>{{end}}
+<div class="acts">{{if $v.HasUser}}{{template "bookmark" (dict "ID" $d.ID "On" $v.Marked)}}{{end}}
+<button class="btn small" type="button" data-copy="{{$v.Cite}}{{if $v.Official}} {{$v.Official}}{{end}}">Copy citation</button>
+{{if safeURL $v.Official}}<a class="btn small" href="{{$v.Official}}" rel="noreferrer noopener" target="_blank">Official copy</a>{{end}}
+{{if $v.File.SHA}}<a class="btn small" href="/files/{{$v.File.SHA}}.{{$v.File.Ext}}?dl=1&amp;name={{$d.Slug}}">Download</a>{{end}}
+{{if $v.CanEdit}}<a class="btn small" href="/d/{{$d.ID}}/edit">Edit</a>{{end}}</div>
+</header>
+<div class="docgrid">
+<section class="reader" aria-label="Document">
+{{if $v.File.SHA}}
+<div class="bar">{{if gt (len $v.Files) 1}}<div class="seg">{{range $i, $f := $v.Files}}<a href="{{$d.URL}}?file={{$f.SHA}}" {{if eq $f.SHA $v.File.SHA}}aria-current="true"{{end}}>{{if $f.Label}}{{$f.Label}}{{else}}Copy {{add $i 1}}{{end}}</a>{{end}}</div>{{end}}
+{{if $v.File.IsPDF}}<div class="seg" role="group" aria-label="View"><button type="button" data-view="pdf" aria-pressed="true">Original</button><button type="button" data-view="both">Both</button><button type="button" data-view="text">Text</button></div>
+<div class="pg"><button type="button" data-prev aria-label="Previous page">‹</button><label><input id="pageno" inputmode="numeric" value="{{if $v.Page}}{{$v.Page}}{{else}}1{{end}}" size="3" aria-label="Page"> of <span id="pagecount">{{$v.File.Pages}}</span></label><button type="button" data-next aria-label="Next page">›</button></div>
+<div class="pg"><button type="button" data-out aria-label="Zoom out">−</button><button type="button" data-fit>Fit</button><button type="button" data-in aria-label="Zoom in">+</button></div>
+<form class="infind" role="search"><input id="infind" type="search" placeholder="Find in document" value="{{$v.Query}}" aria-label="Find in document"><span id="found" class="dim"></span></form>{{end}}</div>
+{{if $v.OCRLeft}}<p class="banner" id="ocrnote">{{$v.OCRLeft}} {{plural $v.OCRLeft "page is" "pages are"}} still to be read from the image. They are next in line{{if $v.File.IsPDF}}, and this device reads the page you are on meanwhile{{end}}.</p>{{end}}
+{{if $v.LowConf}}<p class="banner">Some pages are poor scans. Check the original before relying on the text.</p>{{end}}
+{{if $v.File.IsPDF}}<div id="viewer" class="viewer" data-src="/files/{{$v.File.SHA}}.pdf" data-sha="{{$v.File.SHA}}" data-page="{{$v.Page}}" data-q="{{$v.Query}}" data-doc="{{$d.ID}}" data-lib="{{asset "vendor/pdfjs/pdf.min.mjs"}}" data-worker="{{asset "vendor/pdfjs/pdf.worker.min.mjs"}}" data-user="{{$v.HasUser}}"><noscript><p class="empty"><a href="/files/{{$v.File.SHA}}.pdf">Open the PDF</a></p></noscript></div>
+{{else if $v.HTML}}<div class="htmldoc prose">{{$v.HTML}}</div>
+{{else}}<div class="prose plain">{{range $v.Pages}}<pre>{{.Text}}</pre>{{end}}</div>{{end}}
+{{else}}<div class="empty"><h2>{{if eq $d.State "skipped"}}Details only{{else if eq $d.State "failed"}}The file could not be fetched{{else}}On its way{{end}}</h2><p>{{if eq $d.State "skipped"}}This document is outside the ministries chosen for download.{{else if eq $d.State "failed"}}The official site did not give us the file.{{else}}The original is being downloaded.{{end}}</p>{{if safeURL $v.Official}}<p><a class="btn" href="{{$v.Official}}" rel="noreferrer noopener" target="_blank">See it on the official site</a></p>{{end}}</div>{{end}}
+</section>
+<aside class="facts">
+{{if $v.Related}}<section><h2>Linked documents</h2><ul class="rel">{{range $v.Related}}<li><span class="tag rel-{{.Relation}}">{{.RelationLabel}}</span><a href="{{.URL}}">{{if .Number}}<b>{{.Number}}</b> {{end}}{{trunc 90 .Title}}</a>{{if .Date}}<time>{{date .Date}}</time>{{end}}<a class="link" href="/compare?a=d{{.ID}}&amp;b=d{{$d.ID}}">compare</a></li>{{end}}</ul></section>{{end}}
+{{if $v.HasUser}}<section><h2>Your notes</h2>{{template "notes" (dict "Doc" $d "Notes" $v.Notes)}}</section>{{end}}
+<section><h2>Details</h2><dl>
+{{if $v.IsCourt}}<dt>Court</dt><dd>{{courtName $v.Judgment.Court}}{{if $v.Judgment.Bench}}, {{$v.Judgment.Bench}}{{end}}</dd>{{with $v.Judgment.CaseNumber}}<dt>Case</dt><dd>{{.}}</dd>{{end}}{{with $v.Judgment.Petitioner}}<dt>Petitioner</dt><dd>{{.}}</dd>{{end}}{{with $v.Judgment.Respondent}}<dt>Respondent</dt><dd>{{.}}</dd>{{end}}{{with $v.Judgment.Judges}}<dt>Judges</dt><dd>{{.}}</dd>{{end}}{{with $v.Judgment.Outcome}}<dt>Outcome</dt><dd>{{.}}</dd>{{end}}{{end}}
+{{with $d.IssuedOn}}<dt>Issued</dt><dd>{{date .}}</dd>{{end}}{{with $d.PublishedOn}}<dt>Published</dt><dd>{{date .}}</dd>{{end}}{{with $d.EffectiveOn}}<dt>In force from</dt><dd>{{date .}}</dd>{{end}}
+{{with $d.Department}}<dt>Department</dt><dd>{{.}}</dd>{{end}}{{with index $d.Meta "gazette_id"}}<dt>Gazette ID</dt><dd>{{.}}</dd>{{end}}{{with index $d.Meta "part_section"}}<dt>Part</dt><dd>{{.}}</dd>{{end}}{{with index $d.Meta "gsr"}}<dt>G.S.R.</dt><dd>{{.}}(E)</dd>{{end}}{{with index $d.Meta "so"}}<dt>S.O.</dt><dd>{{.}}(E)</dd>{{end}}{{with index $d.Meta "credit"}}<dt>Credit</dt><dd>{{.}}</dd>{{end}}
+{{if $v.File.SHA}}<dt>File</dt><dd>{{bytes $v.File.Size}}{{if $v.File.Pages}}, {{$v.File.Pages}} {{plural $v.File.Pages "page" "pages"}}{{end}}</dd><dt>Fetched</dt><dd>{{time $v.File.FetchedAt}}</dd><dt>SHA-256</dt><dd class="hash">{{$v.File.SHA}}</dd>{{end}}
+<dt>Number here</dt><dd>d{{$d.ID}}</dd></dl></section>
+<section><h2>Found at</h2><ul class="seen">{{range $v.Seen}}<li>{{$n := index $v.SrcNames .Source}}{{if safeURL .PageURL}}<a href="{{.PageURL}}" rel="noreferrer noopener" target="_blank">{{if $n}}{{$n}}{{else}}{{.Source}}{{end}}</a>{{else}}{{if $n}}{{$n}}{{else}}{{.Source}}{{end}}{{end}} <time>{{time .First}}</time></li>{{end}}</ul></section>
+{{if $v.Citations}}<section><h2>Refers to</h2><ul class="cites">{{range $v.Citations}}{{if has .Norm "@"}}{{$p := split .Norm "@"}}<li><a href="/acts/{{index $p 1}}/{{index $p 0}}">{{.Raw}}</a>{{else}}<li>{{if eq .Kind "act"}}<a href="/acts/{{.Norm}}">{{.Norm}}</a>{{else}}<a href="/search?q={{.Raw}}">{{.Raw}}</a>{{end}}{{end}}{{if .Page}}<small>p. {{.Page}}</small>{{end}}</li>{{end}}</ul></section>{{end}}
+</aside></div></article>{{end}}

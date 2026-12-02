@@ -1,0 +1,3 @@
+{{define "main"}}{{$d := .Data}}<header class="pagehead"><h1>HSN and SAC</h1><p class="dim">{{num $d.Total}} official codes</p></header>
+<form class="card inline" method="get" hx-get="/hsn" hx-target="#hsn-results" hx-swap="outerHTML" hx-trigger="input changed delay:150ms from:input, change from:select, submit" hx-push-url="true"><label class="grow">Code or words<input name="q" value="{{$d.Q}}" placeholder="8471, or laptop" autofocus></label><label>List<select name="type"><option value="">Both</option><option {{if eq $d.Type "HSN"}}selected{{end}}>HSN</option><option {{if eq $d.Type "SAC"}}selected{{end}}>SAC</option></select></label></form>
+{{template "hsn-results" .}}{{end}}

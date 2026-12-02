@@ -1,0 +1,17 @@
+{{define "bodyclass"}}wide{{end}}
+{{define "main"}}{{$d := .Data}}<h1 class="vh">Search</h1><div class="search">
+<aside class="facets" aria-label="Filters"><details open class="fold"><summary>Filters</summary>
+<form class="stack" method="get" action="/search"><input type="hidden" name="q" value="{{$d.Q.Raw}}">{{range list "law" "kind" "court" "year" "language" "authority" "sort"}}{{$v := $d.V.Get .}}{{if $v}}<input type="hidden" name="{{.}}" value="{{$v}}">{{end}}{{end}}
+<label>From<input type="date" name="from" value="{{$d.V.Get "from"}}"></label><label>To<input type="date" name="to" value="{{$d.V.Get "to"}}"></label><button class="btn small">Apply</button></form>
+{{range list (list "law" "Subject") (list "kind" "Type") (list "court" "Court") (list "year" "Year") (list "authority" "Authority") (list "language" "Language")}}{{$k := index . 0}}{{$f := index $d.Res.Facets $k}}{{if $f}}<section><h2>{{index . 1}}</h2><ul>{{range $f}}<li><a href="/search?{{qs $d.V $k .Value}}" {{if eq ($d.V.Get $k) .Value}}aria-current="true"{{end}}><span>{{.Label}}</span><b>{{num .N}}</b></a></li>{{end}}</ul></section>{{end}}{{end}}
+</details></aside>
+<section class="list">
+<div class="tools">{{if or $d.Q.Raw $d.Chips}}<div class="seg" role="group" aria-label="Order"><a href="/search?{{qs $d.V "sort" ""}}" {{if not $d.Q.Sort}}aria-current="true"{{end}}>Best</a><a href="/search?{{qs $d.V "sort" "newest"}}" {{if eq $d.Q.Sort "newest"}}aria-current="true"{{end}}>Newest</a><a href="/search?{{qs $d.V "sort" "oldest"}}" {{if eq $d.Q.Sort "oldest"}}aria-current="true"{{end}}>Oldest</a></div>
+{{if .User}}{{if not .User.BreakGlass}}<details class="menu"><summary class="btn small">Save search</summary><form class="pop stack" method="post" action="/saved"><input type="hidden" name="query" value="{{$d.V.Encode}}"><label>Name<input name="name" value="{{$d.Q.Raw}}"></label><label class="tick"><input type="checkbox" name="email" value="1"> Email me new matches</label><button class="btn small">Save</button></form></details>{{end}}{{end}}{{end}}</div>
+{{template "results" .}}
+{{if and (not $d.Q.Raw) $d.Q.Filters.Empty}}<div class="start"><h2>Search everything</h2>
+<ul class="tips"><li><code>143(2)</code> a section</li><li><code>08/2026-Central Tax</code> a notification</li><li><code>G.S.R. 1006(E)</code> a gazette number</li><li><code>ITA 2565/Ahd/2025</code> a case</li><li><code>"input tax credit" -refund</code> exact words, without a word</li><li><code>law:gst kind:circular from:2026-01</code> narrow it down</li></ul>
+{{if $d.Recent}}<h2>Recent</h2><ul class="recent">{{range $d.Recent}}<li><a href="/search?q={{.}}">{{.}}</a></li>{{end}}</ul>{{end}}</div>{{end}}
+</section>
+<aside class="pane" id="pane" aria-label="Preview" aria-live="polite"><p class="dim">Press <kbd>j</kbd> and <kbd>k</kbd> to move, <kbd>Enter</kbd> to open.</p></aside>
+</div>{{end}}

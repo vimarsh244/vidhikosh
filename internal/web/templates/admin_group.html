@@ -1,0 +1,2 @@
+{{define "main"}}{{$d := .Data}}{{template "admin-tabs" $d.Tab}}<h1>{{.Title}}</h1>{{template "settings-form" (dict "Groups" $d.Groups "Back" .Path)}}
+{{if $d.Agent}}<form class="inline" method="post" action="/admin/test/mail"><label>Send a test email to<input name="to" type="email" required></label><button class="btn small">Send</button></form>{{end}}{{end}}

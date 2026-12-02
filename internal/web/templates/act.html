@@ -1,0 +1,4 @@
+{{define "main"}}{{$a := .Data.Act}}{{$n := .Data.N}}<header class="pagehead"><p class="m"><a class="law law-{{$a.Law}}" href="/laws/{{$a.Law}}">{{lawName $a.Law}}</a></p><h1>{{$a.Title}}</h1></header>
+{{if .Data.Held}}<ol class="provs">{{range .Data.Held}}<li><a href="/acts/{{$a.Key}}/{{.Number}}"><b>{{.Number}}</b><span>{{.Heading}}</span>{{$c := index $n (lower .Number)}}{{if $c}}<small>{{$c}} {{plural $c "document" "documents"}}</small>{{end}}</a></li>{{end}}</ol>
+{{else if .Data.Cited}}<p class="dim">{{if eq $a.Kind "rule"}}Rules{{else}}Sections{{end}} that documents here refer to. The text of the Act itself is not loaded.</p><ol class="secs">{{range .Data.Cited}}<li><a href="/acts/{{$a.Key}}/{{.Number}}"><b>{{.Number}}</b><small>{{.N}}</small></a></li>{{end}}</ol>
+{{else}}<div class="empty"><h2>Nothing refers to this Act yet</h2></div>{{end}}{{end}}

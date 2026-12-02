@@ -1,0 +1,6 @@
+{{define "bodyclass"}}wide{{end}}
+{{define "main"}}{{with .Data}}<h1>Compare</h1>
+<form class="card inline" method="get"><label>Earlier<input name="a" value="{{.A}}" placeholder="d123 or a document's address" required></label><label>Later<input name="b" value="{{.B}}" placeholder="d456" required></label><button class="btn">Compare</button></form>
+{{with .Err}}<p class="banner bad">{{.}}</p>{{end}}
+{{if .Rows}}<p class="count"><span class="del">{{.Removed}} removed</span> <span class="ins">{{.Added}} added</span></p>
+<div class="diff"><div class="dh"><b>{{.LabelA}}</b><b>{{.LabelB}}</b></div>{{range .Rows}}<div class="dr {{.Kind}}"><p>{{range .A}}{{if .Mark}}<del>{{.Text}}</del>{{else}}{{.Text}}{{end}} {{end}}</p><p>{{range .B}}{{if .Mark}}<ins>{{.Text}}</ins>{{else}}{{.Text}}{{end}} {{end}}</p></div>{{end}}</div>{{end}}{{end}}{{end}}

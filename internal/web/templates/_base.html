@@ -1,0 +1,116 @@
+{{define "base"}}<!doctype html>
+<html lang="en" data-theme="{{.Theme}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{if .Title}}{{.Title}} · {{end}}{{.Site}}</title>
+<meta name="color-scheme" content="light dark">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"selfRequestsOnly":true,"historyCacheSize":0}'>
+<link rel="icon" href="{{asset "icon.svg"}}" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="{{asset "app.css"}}">
+<script src="{{asset "vendor/htmx.min.js"}}" defer></script>
+<script src="{{asset "app.js"}}" defer></script>
+{{block "head" .}}{{end}}
+</head>
+<body class="{{block "bodyclass" .}}{{end}}">
+<a class="skip" href="#main">Skip to content</a>
+{{if eq .Nav "login"}}<main id="main" class="bare">{{template "main" .}}</main>{{else}}
+<header class="top">
+  <a class="brand" href="/" aria-label="{{.Site}}, home"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 5.5h14.5a4 4 0 0 1 4 4V27H10a4 4 0 0 1-4-4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 23a4 4 0 0 1 4-4h14.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 10h8M11 14h5" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/></svg><span>{{.Site}}</span></a>
+  <form class="find" action="/search" method="get" role="search">
+    <svg class="i" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 4 4"/></svg>
+    <input id="q" name="q" type="search" value="{{.Query}}" placeholder="Search, or type 143(2), 08/2026, ITA 2565/Ahd/2025" autocomplete="off" spellcheck="false" aria-label="Search"
+      hx-get="/api/suggest" hx-trigger="input changed delay:120ms" hx-target="#suggest" hx-swap="innerHTML" hx-sync="this:replace">
+    <kbd>/</kbd>
+    <div id="suggest" class="suggest" role="listbox" aria-label="Suggestions"></div>
+  </form>
+  <nav class="acct">
+    {{if .User}}
+    <details class="menu"><summary aria-label="Account menu"><span class="avatar" aria-hidden="true">{{slice (printf "%s?" .User.Label) 0 1}}</span></summary>
+      <div class="pop">
+        <p class="who">{{.User.Label}}<small>{{if .User.BreakGlass}}environment admin{{else}}{{.User.Role}}{{end}}</small></p>
+        {{if not .User.BreakGlass}}<a href="/account">Account</a>{{end}}
+        {{if .User.IsAdmin}}<a href="/admin">Admin</a>{{end}}
+        <div class="themes" role="group" aria-label="Theme"><button type="button" data-set-theme="system">Auto</button><button type="button" data-set-theme="light">Light</button><button type="button" data-set-theme="dark">Dark</button><button type="button" data-set-theme="oled">Black</button></div>
+        <form method="post" action="/logout"><button class="plain">Sign out</button></form>
+      </div></details>
+    {{else}}<a class="btn small" href="/login">Sign in</a>{{end}}
+  </nav>
+</header>
+<div class="frame">
+<nav class="side" aria-label="Main">
+  <a href="/" {{if eq .Nav "home"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M3 9.5 10 4l7 5.5V16H3z"/></svg>Home</a>
+  <a href="/search" {{if eq .Nav "search"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 4 4"/></svg>Search</a>
+  <a href="/laws" {{if eq .Nav "laws"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M4 4h5.5v12H4zM10.5 4H16v12h-5.500z"/></svg>Laws</a>
+  <a href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M3.500 5h13v11.500h-13zM3.500 8.500h13M7 3v3M13 3v3"/></svg>Due dates</a>
+  <a href="/hsn" {{if eq .Nav "hsn"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M7.500 3 6 17M14 3l-1.500 14M3.500 7.500h13.500M3 12.500h13.500"/></svg>HSN, SAC</a>
+  {{if .User}}{{if not .User.BreakGlass}}<a href="/saved" {{if eq .Nav "saved"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M5.500 3h9v14L10 13.500 5.500 17z"/></svg>Saved</a>{{end}}{{end}}
+  {{if .User.CanEdit}}<a href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M3 11h4l1.500 2.500h3L13 11h4M3 11l2.500-7h9L17 11v5.500H3z"/></svg>Inbox</a>{{end}}
+  <a href="/sources" {{if eq .Nav "sources"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><path d="M10 3 3 6.500h14zM4.500 8v6M8 8v6M12 8v6M15.500 8v6M3 16.500h14"/></svg>Sources</a>
+  {{if .User.IsAdmin}}<a href="/admin" {{if eq .Nav "admin"}}aria-current="page"{{end}}><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.500"/><path d="M10 3v2.500M10 14.500V17M3 10h2.500M14.500 10H17M5 5l1.800 1.800M13.200 13.200 15 15M15 5l-1.800 1.800M6.800 13.200 5 15"/></svg>Admin</a>{{end}}
+</nav>
+<main id="main" tabindex="-1">
+  {{if .ReadOnly}}<p class="banner">This copy is read-only while the app is being updated. Reading and search work; changes resume in a moment.</p>{{end}}
+  {{if .Flash}}<p class="banner ok" role="status">{{.Flash}}</p>{{end}}
+  {{if .FlashErr}}<p class="banner bad" role="alert">{{.FlashErr}}</p>{{end}}
+  {{template "main" .}}
+</main>
+</div>{{end}}
+</body></html>{{end}}
+
+{{define "doc-row"}}<li class="row" data-doc="{{.ID}}"><a href="{{.URL}}"><span class="t">{{.Title}}</span>
+<span class="m">{{if .Number}}<b>{{.Number}}</b>{{end}}<span class="law law-{{.Law}}">{{.LawShort}}</span><span>{{.KindName}}</span>{{if .Authority}}<span>{{trunc 44 .Authority}}</span>{{end}}</span></a></li>{{end}}
+
+{{define "law-dot"}}<i class="dot law-{{.}}"></i>{{end}}
+
+{{define "suggest"}}{{range .Items}}<a role="option" href="{{.URL}}"><span>{{.Label}}</span><small>{{.Sub}}</small></a>{{end}}{{if .Q}}<a role="option" class="all" href="/search?q={{.Q}}">Search everything for <b>{{.Q}}</b></a>{{end}}{{end}}
+
+{{define "bookmark"}}<button class="btn small {{if .On}}on{{end}}" hx-post="/d/{{.ID}}/bookmark" hx-swap="outerHTML" aria-pressed="{{.On}}"><svg class="i" viewBox="0 0 20 20"><path d="M5.500 3h9v14L10 13.500 5.500 17z"/></svg>{{if .On}}Saved{{else}}Save{{end}}</button>{{end}}
+
+{{define "notes"}}<div id="notes">
+{{range .Notes}}<article class="note {{.Colour}}" id="note-{{.ID}}" data-quote="{{.Quote}}" data-page="{{.Page}}">
+  {{if .Quote}}<blockquote>{{trunc 400 .Quote}}</blockquote>{{end}}
+  <form hx-post="/notes/{{.ID}}" hx-target="#notes" hx-swap="outerHTML">
+  <textarea name="body" rows="2" placeholder="Add a note" aria-label="Note">{{.Body}}</textarea>
+  <footer>{{if .Page}}<a href="#p{{.Page}}" data-page="{{.Page}}">p. {{.Page}}</a>{{end}}<span>{{ago .At}}</span><button class="link" name="action" value="save">Save</button><button class="link" name="action" value="delete">Delete</button></footer>
+  </form></article>{{else}}<p class="dim">Select text in the document to highlight it, or write a note here.</p>{{end}}
+<form class="stack" hx-post="/d/{{.Doc.ID}}/notes" hx-target="#notes" hx-swap="outerHTML"><textarea name="body" rows="2" placeholder="A note about this document" aria-label="New note"></textarea><button class="btn small">Add note</button></form>
+</div>{{end}}
+
+{{define "preview"}}<header><span class="m"><span class="law law-{{.Doc.Law}}">{{.Doc.LawShort}}</span><span>{{.Doc.KindName}}</span><span>{{date .Doc.Date}}</span></span><h2><a href="{{.Doc.URL}}{{if .Q}}?q={{.Q}}&amp;page={{.Page}}{{end}}">{{.Doc.Title}}</a></h2>{{if .Doc.Number}}<p class="num">{{.Doc.Number}}</p>{{end}}</header>
+{{if .Related}}<ul class="rel">{{range .Related}}<li><span class="tag">{{.RelationLabel}}</span> <a href="{{.URL}}">{{if .Number}}{{.Number}}{{else}}{{trunc 60 .Title}}{{end}}</a></li>{{end}}</ul>{{end}}
+{{if .Text}}<p class="dim">Page {{.Page}}{{if .File.Pages}} of {{.File.Pages}}{{end}}</p><div class="prose">{{.Text}}</div>{{else}}<p class="dim">No text yet. Open the document to see the original.</p>{{end}}{{end}}
+
+{{define "results"}}<div id="results">{{$d := .Data}}{{with $d.Res}}
+{{if or $d.Q.Raw (not $d.Q.Filters.Empty)}}
+<p class="count" role="status">{{if .Exact}}{{len .Exact}} exact {{plural (len .Exact) "match" "matches"}}, {{end}}{{num .Total}}{{if .Capped}}+{{end}} {{plural .Total "document" "documents"}} in {{printf "%.0f" .MS}} ms{{if .Hybrid}}, by words and meaning{{end}}
+{{if .Suggest}}<span>Showing results for <a href="/search?{{qs $d.V "q" .Suggest}}"><b>{{.Suggest}}</b></a></span>{{end}}</p>
+{{end}}
+{{if $d.Chips}}<p class="chips">{{range $d.Chips}}<a class="chip" href="/search?{{qs $d.V .Key ""}}" aria-label="Remove filter {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}</p>{{end}}
+{{if .Exact}}<ol class="hits exact">{{range .Exact}}<li class="hit" data-doc="{{.Doc.ID}}"><a href="{{.Doc.URL}}"><span class="t">{{.Doc.Title}}</span></a><p class="m"><span class="tag">exact</span>{{if .Doc.Number}}<b>{{.Doc.Number}}</b>{{end}}<span class="law law-{{.Doc.Law}}">{{.Doc.LawShort}}</span><span>{{.Doc.KindName}}</span><time>{{date .Doc.Date}}</time></p></li>{{end}}</ol>{{end}}
+<ol class="hits">{{range .Hits}}<li class="hit" data-doc="{{.Doc.ID}}" data-page="{{.Page}}" data-file="{{.SHA}}"><a href="{{.Doc.URL}}?{{if $d.Q.Raw}}q={{$d.Q.Raw}}&amp;{{end}}{{if gt .Page 0}}page={{.Page}}{{end}}{{if .SHA}}&amp;file={{.SHA}}{{end}}"><span class="t">{{.Doc.Title}}</span></a>
+<p class="m">{{if .Doc.Number}}<b>{{.Doc.Number}}</b>{{end}}<span class="law law-{{.Doc.Law}}">{{.Doc.LawShort}}</span><span>{{.Doc.KindName}}</span>{{if .Doc.Authority}}<span>{{trunc 40 .Doc.Authority}}</span>{{end}}<time>{{date .Doc.Date}}</time>{{if gt .Page 1}}<span>p. {{.Page}}</span>{{end}}{{if eq .Method "ocr"}}<span class="tag" title="Read from a scan">scan</span>{{end}}</p>
+{{if .Snippet}}<p class="s">{{.Snippet}}</p>{{end}}</li>{{end}}</ol>
+{{if and (or $d.Q.Raw (not $d.Q.Filters.Empty)) (not .Hits) (not .Exact)}}<div class="empty"><h2>Nothing found</h2><p>Try fewer words, remove a filter, or search for a number such as <code>G.S.R. 1006(E)</code>.</p></div>{{end}}
+{{if gt $d.Pages 1}}<nav class="pager" aria-label="Pages">{{if gt $d.Q.Page 1}}<a class="btn small" rel="prev" href="/search?{{qs $d.V "page" (printf "%d" (sub $d.Q.Page 1))}}">Previous</a>{{end}}<span>Page {{$d.Q.Page}}</span>{{if and (lt $d.Q.Page $d.Pages) (lt $d.Q.Page 50)}}<a class="btn small" rel="next" href="/search?{{qs $d.V "page" (printf "%d" (add $d.Q.Page 1))}}">Next</a>{{end}}</nav>{{end}}
+{{end}}</div>{{end}}
+
+{{define "hsn-results"}}<div id="hsn-results">{{with .Data}}
+{{if .Parents}}<ol class="crumbs">{{range .Parents}}<li><a href="/hsn?q={{.Code}}">{{.Code}}</a> {{trunc 70 .Description}}</li>{{end}}</ol>{{end}}
+{{if .Rates}}<h2>Rates mentioning this</h2><div class="scroll"><table><thead><tr><th>Heading</th><th>Description</th><th>Rate</th></tr></thead><tbody>{{range .Rates}}<tr><td class="num">{{.Heading}}</td><td>{{trunc 220 .Description}}</td><td class="num">{{.Rate}}</td></tr>{{end}}</tbody></table></div>{{end}}
+{{if .Rows}}<div class="scroll"><table class="codes"><thead><tr><th>Code</th><th></th><th>Description</th></tr></thead><tbody>{{range .Rows}}<tr><td class="num"><a href="/hsn?q={{.Code}}">{{.Code}}</a></td><td><span class="tag">{{.Type}}</span></td><td>{{.Description}}</td></tr>{{end}}</tbody></table></div>
+{{else}}<div class="empty"><h2>{{if .Total}}No code matches{{else}}The code list is not loaded yet{{end}}</h2><p>{{if .Total}}Try fewer words, or the first digits of a code.{{else}}An administrator can turn on the HSN and SAC source.{{end}}</p></div>{{end}}{{end}}</div>{{end}}
+
+{{define "admin-tabs"}}<nav class="tabs" aria-label="Admin">{{$t := .}}{{range list (list "home" "/admin" "Overview") (list "sources" "/admin/sources" "Sources") (list "documents" "/admin/documents" "Documents") (list "ocr" "/admin/ocr" "OCR") (list "search" "/admin/search" "Search") (list "embeddings" "/admin/embeddings" "Embeddings") (list "login" "/admin/login" "Sign-in") (list "users" "/admin/users" "Users") (list "mcp" "/admin/mcp" "MCP") (list "storage" "/admin/storage" "Storage") (list "alerts" "/admin/alerts" "Alerts") (list "general" "/admin/general" "General") (list "system" "/admin/system" "System")}}<a href="{{index . 1}}" {{if eq (index . 0) $t}}aria-current="page"{{end}}>{{index . 2}}</a>{{end}}</nav>{{end}}
+
+{{define "settings-form"}}<form class="card settings" method="post" action="/admin/settings"><input type="hidden" name="_back" value="{{.Back}}">
+{{range .Groups}}<div class="set"><input type="hidden" name="_field" value="{{.Key}}">
+<label for="{{.Key}}"><b>{{.Label}}</b>{{if .Help}}<small>{{.Help}}</small>{{end}}{{if .FromEnv}}<small class="env">Fixed by {{.Env}}</small>{{end}}</label>
+{{$dis := .FromEnv}}
+{{if eq .Kind "bool"}}<input class="switch" type="checkbox" id="{{.Key}}" name="{{.Key}}" value="1" {{if eq .Value "true"}}checked{{end}} {{if $dis}}disabled{{end}}>
+{{else if eq .Kind "long"}}<textarea id="{{.Key}}" name="{{.Key}}" rows="7" {{if $dis}}disabled{{end}}>{{.Value}}</textarea>
+{{else if eq .Kind "int"}}<input type="number" id="{{.Key}}" name="{{.Key}}" value="{{.Value}}" min="{{.MinInt}}" {{if .MaxInt}}max="{{.MaxInt}}"{{end}} {{if $dis}}disabled{{end}}>
+{{else if eq .Kind "secret"}}<span class="secret"><input type="password" id="{{.Key}}" name="{{.Key}}" autocomplete="new-password" placeholder="{{if .Set}}Set. Type to replace{{else}}Not set{{end}}" {{if $dis}}disabled{{end}}>{{if .Set}}<label class="tick"><input type="checkbox" name="{{.Key}}.clear" value="1"> remove</label>{{end}}</span>
+{{else}}<input id="{{.Key}}" name="{{.Key}}" value="{{.Value}}" {{if $dis}}disabled{{end}}>{{end}}</div>{{end}}
+<p><button class="btn">Save</button></p></form>{{end}}

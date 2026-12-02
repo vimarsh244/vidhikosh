@@ -1,0 +1,4 @@
+{{define "main"}}{{$d := .Data}}{{template "admin-tabs" $d.Tab}}<h1>Sign-in</h1>
+{{if $d.Providers}}<table><thead><tr><th>Provider</th><th>Type</th><th>Allowed domains</th><th>New people become</th><th>State</th></tr></thead><tbody>{{range $d.Providers}}<tr><td><a href="/admin/login/{{.ID}}">{{.Name}}</a></td><td>{{.TypeName}}</td><td>{{if .Domains}}{{.Domains}}{{else}}by invite{{end}}</td><td>{{.Role}}</td><td>{{if .Enabled}}<span class="tag ok">on</span>{{else}}<span class="tag">off</span>{{end}}</td></tr>{{end}}</tbody></table>{{else}}<p class="dim">None yet. The environment admin is the only way in.</p>{{end}}
+<section class="card"><h2>Add a provider</h2><div class="acts">{{range $d.Types}}<a class="btn" href="/admin/login/0?type={{.Key}}">{{.Name}}</a>{{end}}</div></section>
+{{template "settings-form" (dict "Groups" $d.Groups "Back" "/admin/login")}}{{end}}
