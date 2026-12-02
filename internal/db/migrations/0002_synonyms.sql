@@ -1,5 +1,5 @@
 INSERT INTO synonyms(term, expansions) VALUES
- ('itc','input tax credit'),
+ ('itc','> input tax credit'),
  ('scn','show cause notice'),
  ('rcm','reverse charge, reverse charge mechanism'),
  ('aar','authority for advance ruling, advance ruling'),

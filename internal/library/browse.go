@@ -3,6 +3,8 @@ package library
 import (
 	"context"
 	"database/sql"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -119,11 +121,18 @@ func (l *Library) Citations(ctx context.Context, id int64, limit int) ([]Cited, 
 	}
 	defer rows.Close()
 	var out []Cited
+	at := map[string]int{}
 	for rows.Next() {
 		var c Cited
 		if err := rows.Scan(&c.Kind, &c.Norm, &c.Raw, &c.N, &c.Page, &c.Target); err != nil {
 			return nil, err
 		}
+		key := strings.ToLower(c.Kind + c.Raw)
+		if i, ok := at[key]; ok {
+			out[i].N += c.N
+			continue
+		}
+		at[key] = len(out)
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -203,7 +212,28 @@ func (l *Library) Provisions(ctx context.Context, act string) ([]Provision, erro
 		}
 		out = append(out, p)
 	}
+	// 11, then 11A, whatever order the site lists them in.
+	sort.SliceStable(out, func(i, j int) bool {
+		a, as := sectionOrder(out[i].Number)
+		b, bs := sectionOrder(out[j].Number)
+		if a != b {
+			return a < b
+		}
+		return as < bs
+	})
 	return out, rows.Err()
+}
+
+func sectionOrder(n string) (int, string) {
+	i := 0
+	for i < len(n) && n[i] >= '0' && n[i] <= '9' {
+		i++
+	}
+	v, err := strconv.Atoi(n[:i])
+	if err != nil {
+		return 1 << 30, ""
+	}
+	return v, strings.ToUpper(n[i:])
 }
 
 // ProvisionVersions returns every held text of one provision, newest first.
@@ -373,10 +403,15 @@ func (l *Library) Synonyms(ctx context.Context) map[string][]string {
 		rows.Scan(&t, &e)
 		t = strings.ToLower(strings.TrimSpace(t))
 		for _, x := range strings.Split(e, ",") {
-			if x = strings.ToLower(strings.TrimSpace(x)); x != "" {
+			x = strings.ToLower(strings.TrimSpace(x))
+			// Both directions, except after ">": ITC finds "input tax credit",
+			// but not the other way round, because ITC (HS) is something else.
+			x, oneWay := strings.CutPrefix(x, ">")
+			if x = strings.TrimSpace(x); x != "" {
 				out[t] = append(out[t], x)
-				// Both directions: "input tax credit" also finds ITC.
-				out[x] = append(out[x], t)
+				if !oneWay {
+					out[x] = append(out[x], t)
+				}
 			}
 		}
 	}

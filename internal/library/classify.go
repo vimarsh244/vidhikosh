@@ -60,11 +60,30 @@ func matchLaw(s string) string {
 	return best
 }
 
+// numbered are the kinds whose own text states their number.
+var numbered = map[string]bool{"notification": true, "order": true, "rules": true, "regulation": true, "public-notice": true, "trade-notice": true}
+
+var reNumLaw = regexp.MustCompile(`(?i)(customs|central excise|central tax|integrated tax|union territory tax|compensation cess)`)
+
+// numberLaw reads the subject from a number such as 100/2026-Customs (N.T.).
+func numberLaw(n string) string {
+	switch strings.ToLower(reNumLaw.FindString(n)) {
+	case "customs":
+		return "customs"
+	case "central excise":
+		return "excise"
+	case "":
+		return ""
+	}
+	return "gst"
+}
+
 // Parsed is what the text of a document says about itself.
 type Parsed struct {
 	Number      string
 	Kind        string
 	IssuedOn    string
+	Loose       bool // IssuedOn came from a "dated" that may be another paper's
 	EffectiveOn string
 	GSR, SO     []string
 	Date        string
@@ -122,7 +141,7 @@ func ParseText(text string) Parsed {
 	}
 	if p.IssuedOn == "" {
 		if m := reDated.FindStringSubmatch(head); m != nil {
-			p.IssuedOn = model.ParseDate(m[1])
+			p.IssuedOn, p.Loose = model.ParseDate(m[1]), true
 		}
 	}
 	if m := reForce.FindStringSubmatch(text); m != nil {

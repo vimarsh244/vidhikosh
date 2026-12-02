@@ -602,18 +602,25 @@ func (l *Library) parse(ctx context.Context, id int64) error {
 			if ps.Kind != "" {
 				d.Kind = ps.Kind
 			}
-			if l2 := GuessLaw(d.Title, d.Department, d.Authority, text); l2 != "" {
+			if l2 := numberLaw(ps.Number); l2 != "" {
+				d.Law = l2
+			} else if l2 := GuessLaw(d.Title, d.Department, d.Authority, text); l2 != "" {
 				d.Law = l2
 			}
 		} else if d.Law == "" || d.Law == "general" {
 			d.Law = GuessLaw(d.Title, d.Department, d.Authority, text)
 		}
-		if d.Number == "" && !isJudgment && d.Kind != "gazette" && d.Kind != "form" {
+		// Minutes, advisories and circulars mention notifications that are not
+		// themselves, so only these kinds take a number from their text.
+		if d.Number == "" && !isJudgment && numbered[d.Kind] {
 			d.Number = ps.Number
 			d.NumberNorm = normNumber(d.Kind, d.Number)
 		}
 		if d.IssuedOn == "" && !isJudgment {
 			d.IssuedOn = ps.IssuedOn
+			if ps.Loose && d.PublishedOn != "" && !numbered[d.Kind] {
+				d.IssuedOn = ""
+			}
 		}
 		if d.EffectiveOn == "" {
 			d.EffectiveOn = ps.EffectiveOn

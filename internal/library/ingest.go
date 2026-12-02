@@ -62,7 +62,10 @@ func (l *Library) NewIngester(ctx context.Context, info sources.Info, backfill b
 // Emit records one item.
 func (g *Ingester) Emit(ctx context.Context, it sources.Item) error {
 	g.Found++
-	it.Title = model.Trunc(model.Clean(it.Title), 1000)
+	it.Title = model.Trunc(model.Calm(model.Clean(it.Title)), 1000)
+	if j := it.Judgment; j != nil {
+		j.Petitioner, j.Respondent = model.Calm(j.Petitioner), model.Calm(j.Respondent)
+	}
 	if it.SourceID == "" || it.Title == "" {
 		return nil
 	}

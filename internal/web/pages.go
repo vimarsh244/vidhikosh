@@ -1011,7 +1011,7 @@ func (s *Server) saveDoc(w http.ResponseWriter, r *http.Request) {
 func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/manifest+json")
 	n := s.App.Settings.Get("site.name")
-	s.json(w, 200, map[string]any{"name": n, "short_name": n, "start_url": "/", "display": "standalone", "background_color": "#f6f4ee", "theme_color": "#f6f4ee",
+	s.json(w, 200, map[string]any{"name": n, "short_name": n, "start_url": "/", "display": "standalone", "background_color": "#ffffff", "theme_color": "#ffffff",
 		"icons": []map[string]string{{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"}}})
 }
 

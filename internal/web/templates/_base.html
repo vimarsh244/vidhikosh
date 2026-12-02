@@ -97,9 +97,9 @@
 {{end}}</div>{{end}}
 
 {{define "hsn-results"}}<div id="hsn-results">{{with .Data}}
-{{if .Parents}}<ol class="crumbs">{{range .Parents}}<li><a href="/hsn?q={{.Code}}">{{.Code}}</a> {{trunc 70 .Description}}</li>{{end}}</ol>{{end}}
+{{if .Parents}}<ol class="crumbs">{{range .Parents}}<li><a href="/hsn?q={{.Code}}">{{.Code}}</a> {{trunc 70 (calm .Description)}}</li>{{end}}</ol>{{end}}
 {{if .Rates}}<h2>Rates mentioning this</h2><div class="scroll"><table><thead><tr><th>Heading</th><th>Description</th><th>Rate</th></tr></thead><tbody>{{range .Rates}}<tr><td class="num">{{.Heading}}</td><td>{{trunc 220 .Description}}</td><td class="num">{{.Rate}}</td></tr>{{end}}</tbody></table></div>{{end}}
-{{if .Rows}}<div class="scroll"><table class="codes"><thead><tr><th>Code</th><th></th><th>Description</th></tr></thead><tbody>{{range .Rows}}<tr><td class="num"><a href="/hsn?q={{.Code}}">{{.Code}}</a></td><td><span class="tag">{{.Type}}</span></td><td>{{.Description}}</td></tr>{{end}}</tbody></table></div>
+{{if .Rows}}<div class="scroll"><table class="codes"><thead><tr><th>Code</th><th></th><th>Description</th></tr></thead><tbody>{{range .Rows}}<tr><td class="num"><a href="/hsn?q={{.Code}}">{{.Code}}</a></td><td><span class="tag">{{.Type}}</span></td><td>{{calm .Description}}</td></tr>{{end}}</tbody></table></div>
 {{else}}<div class="empty"><h2>{{if .Total}}No code matches{{else}}The code list is not loaded yet{{end}}</h2><p>{{if .Total}}Try fewer words, or the first digits of a code.{{else}}An administrator can turn on the HSN and SAC source.{{end}}</p></div>{{end}}{{end}}</div>{{end}}
 
 {{define "admin-tabs"}}<nav class="tabs" aria-label="Admin">{{$t := .}}{{range list (list "home" "/admin" "Overview") (list "sources" "/admin/sources" "Sources") (list "documents" "/admin/documents" "Documents") (list "ocr" "/admin/ocr" "OCR") (list "search" "/admin/search" "Search") (list "embeddings" "/admin/embeddings" "Embeddings") (list "login" "/admin/login" "Sign-in") (list "users" "/admin/users" "Users") (list "mcp" "/admin/mcp" "MCP") (list "storage" "/admin/storage" "Storage") (list "alerts" "/admin/alerts" "Alerts") (list "general" "/admin/general" "General") (list "system" "/admin/system" "System")}}<a href="{{index . 1}}" {{if eq (index . 0) $t}}aria-current="page"{{end}}>{{index . 2}}</a>{{end}}</nav>{{end}}

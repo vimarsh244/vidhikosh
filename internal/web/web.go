@@ -118,6 +118,19 @@ func (s *Server) funcs() template.FuncMap {
 	return template.FuncMap{
 		"asset":   func(p string) string { return "/static/" + p + "?v=" + s.asset[p] },
 		"lawName": model.LawName, "lawShort": model.LawShort, "kindName": model.KindName, "courtName": model.CourtName,
+		"actShort": func(k string) string {
+			if a, ok := library.ActByKey(k); ok {
+				return a.Short
+			}
+			return k
+		},
+		"upfirst": func(s string) string {
+			if s == "" {
+				return s
+			}
+			return strings.ToUpper(s[:1]) + s[1:]
+		},
+		"calm":  model.Calm,
 		"laws":  func() []model.Law { return model.Laws },
 		"kinds": func() []model.Kind { return model.Kinds },
 		"date":  niceDate,
