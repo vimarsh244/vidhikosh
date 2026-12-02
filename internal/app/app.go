@@ -18,6 +18,7 @@ import (
 	"github.com/vimarsh244/vidhikosh/internal/httpx"
 	"github.com/vimarsh244/vidhikosh/internal/jobs"
 	"github.com/vimarsh244/vidhikosh/internal/library"
+	"github.com/vimarsh244/vidhikosh/internal/notices"
 	"github.com/vimarsh244/vidhikosh/internal/replica"
 	"github.com/vimarsh244/vidhikosh/internal/runner"
 	"github.com/vimarsh244/vidhikosh/internal/search"
@@ -41,6 +42,7 @@ type App struct {
 	Runner   *runner.Runner
 	Alerts   *alerts.Service
 	Relay    *agent.Relay
+	Notices  *notices.Service // nil unless NOTICES_ENABLED
 	Started  time.Time
 	// Background runs while this instance is the writer.
 	Background []func(ctx context.Context)
@@ -103,6 +105,11 @@ func New(cfg config.Config, version string, log *slog.Logger) (*App, error) {
 		}
 	}
 	a.Replica = replica.New(o)
+	if cfg.NoticesEnabled {
+		if a.Notices, err = notices.New(cfg, log.With("module", "notices"), o.Settings, o.Fatal, a.remind); err != nil {
+			return nil, err
+		}
+	}
 	return a, nil
 }
 
@@ -110,6 +117,11 @@ func New(cfg config.Config, version string, log *slog.Logger) (*App, error) {
 func (a *App) Start(ctx context.Context) error {
 	if err := a.Replica.Start(ctx); err != nil {
 		return err
+	}
+	if a.Notices != nil {
+		if err := a.Notices.Replica.Start(ctx); err != nil {
+			return fmt.Errorf("notices: %w", err)
+		}
 	}
 	run, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	a.run, a.cancel = run, cancel
@@ -227,6 +239,9 @@ func (a *App) tidy(ctx context.Context) error {
 // Stop finishes background work, syncs and releases the lease.
 func (a *App) Stop(ctx context.Context) error {
 	err := a.Replica.Stop(ctx)
+	if a.Notices != nil {
+		err = errors.Join(err, a.Notices.Replica.Stop(ctx))
+	}
 	if a.cancel != nil {
 		a.cancel()
 	}

@@ -13,6 +13,8 @@ import (
 
 	"github.com/parquet-go/parquet-go"
 
+	"github.com/vimarsh244/vidhikosh/internal/notices"
+	"github.com/vimarsh244/vidhikosh/internal/replica"
 	"github.com/vimarsh244/vidhikosh/internal/secret"
 	"github.com/vimarsh244/vidhikosh/internal/storage"
 )
@@ -108,7 +110,7 @@ func (a *App) StorageTest(ctx context.Context) (string, error) {
 // mirrored are the prefixes copied to the second bucket. The search snapshot
 // can be rebuilt, and temporary objects need no copy.
 func mirrored(key string) bool {
-	return !strings.HasPrefix(key, "db/search/") && !strings.HasPrefix(key, "tmp/") && key != "db/lease.json"
+	return !strings.HasPrefix(key, "db/search/") && !strings.HasPrefix(key, "tmp/") && !strings.HasPrefix(key, notices.Prefix+"/") && key != "db/lease.json"
 }
 
 // MirrorBucket copies new and changed objects to the second bucket. It never
@@ -121,19 +123,36 @@ func (a *App) MirrorBucket(ctx context.Context) error {
 	if a.mirror != nil {
 		dst = a.mirror
 	}
+	n, size, err := a.mirrorStore(ctx, a.Store, dst, a.Replica)
+	if err != nil {
+		return err
+	}
+	if a.Notices != nil && a.mirror == nil {
+		// Client notices are encrypted, and go under their own prefix.
+		n2, size2, err := a.mirrorStore(ctx, a.Notices.Store, storage.NewS3(notices.StoreConfig(a.Cfg.Mirror)), a.Notices.Replica)
+		if err != nil {
+			return fmt.Errorf("notices: %w", err)
+		}
+		n, size = n+n2, size+size2
+	}
+	a.Settings.SetState(ctx, "mirror.result", fmt.Sprintf("%d objects copied, %d KB", n, size>>10))
+	return nil
+}
+
+func (a *App) mirrorStore(ctx context.Context, src, dst storage.Store, rep *replica.Manager) (n int, bytes int64, err error) {
 	// What is recorded must be in the bucket before it is copied.
 	if a.Cfg.StorageDriver == "s3" {
-		if err := a.Replica.Sync(ctx); err != nil {
-			return err
+		if err := rep.Sync(ctx); err != nil {
+			return 0, 0, err
 		}
 	}
 	have := map[string]int64{}
 	if err := dst.List(ctx, "", func(o storage.Object) error { have[o.Key] = o.Size; return nil }); err != nil {
-		return fmt.Errorf("list the mirror: %w", err)
+		return 0, 0, fmt.Errorf("list the mirror: %w", err)
 	}
 	var todo []storage.Object
 	live := map[string]bool{}
-	if err := a.Store.List(ctx, "", func(o storage.Object) error {
+	if err := src.List(ctx, "", func(o storage.Object) error {
 		if !mirrored(o.Key) {
 			return nil
 		}
@@ -144,48 +163,45 @@ func (a *App) MirrorBucket(ctx context.Context) error {
 		}
 		return nil
 	}); err != nil {
-		return fmt.Errorf("list the bucket: %w", err)
+		return 0, 0, fmt.Errorf("list the bucket: %w", err)
 	}
 	// An emptied bucket must never empty its copy.
 	if _, ok := have["db/marker.json"]; ok && !live["db/marker.json"] {
-		return errors.New("the main bucket has no database marker, so nothing was mirrored")
+		return 0, 0, errors.New("the main bucket has no database marker, so nothing was mirrored")
 	}
-	var n int
-	var bytes int64
 	var marker *storage.Object
 	for _, o := range todo {
 		if o.Key == "db/marker.json" {
 			marker = &o
 			continue
 		}
-		if err := a.copyTo(ctx, dst, o); errors.Is(err, storage.ErrNotFound) {
+		if err := a.copyTo(ctx, src, dst, o); errors.Is(err, storage.ErrNotFound) {
 			continue // compacted away since it was listed
 		} else if err != nil {
-			return fmt.Errorf("%s: %w", o.Key, err)
+			return 0, 0, fmt.Errorf("%s: %w", o.Key, err)
 		}
 		n++
 		bytes += o.Size
 	}
 	// The marker goes last: it names a generation that is then complete.
 	if marker != nil {
-		if err := a.copyTo(ctx, dst, *marker); err != nil {
-			return err
+		if err := a.copyTo(ctx, src, dst, *marker); err != nil {
+			return n, bytes, err
 		}
 	}
 	// Replica files are compacted all the time; drop ones that are gone here.
 	for k := range have {
 		if strings.HasPrefix(k, "db/app/") && !live[k] {
 			if err := dst.Delete(ctx, k); err != nil {
-				return err
+				return n, bytes, err
 			}
 		}
 	}
-	a.Settings.SetState(ctx, "mirror.result", fmt.Sprintf("%d objects copied, %d KB", n, bytes>>10))
-	return nil
+	return n, bytes, nil
 }
 
-func (a *App) copyTo(ctx context.Context, dst storage.Store, o storage.Object) error {
-	r, _, err := a.Store.Get(ctx, o.Key)
+func (a *App) copyTo(ctx context.Context, src, dst storage.Store, o storage.Object) error {
+	r, _, err := src.Get(ctx, o.Key)
 	if err != nil {
 		return err
 	}

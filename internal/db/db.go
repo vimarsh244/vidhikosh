@@ -50,13 +50,18 @@ type DB struct {
 	h        *handles
 	writable atomic.Bool
 
+	schema fs.FS // migrations/*.sql
+
 	writeMu sync.Mutex
 	changes atomic.Int64 // committed write transactions since open
 	urgent  atomic.Int64 // unix nanos of the oldest unsynced urgent write, or 0
 }
 
 // New returns a DB with no file open.
-func New() *DB { return &DB{} }
+func New() *DB { return &DB{schema: migrations} }
+
+// NewWith returns a DB with its own migrations, in a folder of that name.
+func NewWith(schema fs.FS) *DB { return &DB{schema: schema} }
 
 func dsn(path string, readonly bool) string {
 	q := url.Values{}
@@ -240,7 +245,7 @@ func (d *DB) Migrate(ctx context.Context) error {
 	if err := d.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)`); err != nil {
 		return err
 	}
-	names, err := fs.Glob(migrations, "migrations/*.sql")
+	names, err := fs.Glob(d.schema, "migrations/*.sql")
 	if err != nil {
 		return err
 	}
@@ -255,7 +260,7 @@ func (d *DB) Migrate(ctx context.Context) error {
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		body, err := migrations.ReadFile(n)
+		body, err := fs.ReadFile(d.schema, n)
 		if err != nil {
 			return err
 		}

@@ -310,6 +310,18 @@ func nonEmpty(v ...string) []string {
 	return out
 }
 
+// Mail sends a plain message.
+func (a *Service) Mail(ctx context.Context, to, subject, text string) error {
+	if a.Settings.Get("smtp.host") == "" {
+		return errors.New("email is not set up")
+	}
+	m, err := a.message(to, subject, text, `<p style="font:15px/1.5 system-ui,sans-serif;white-space:pre-wrap">`+html.EscapeString(text)+"</p>")
+	if err != nil {
+		return err
+	}
+	return a.Send(ctx, to, m)
+}
+
 // TestMail sends a short message to check the settings.
 func (a *Service) TestMail(ctx context.Context, to string) error {
 	if a.Settings.Get("smtp.host") == "" {

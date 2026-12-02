@@ -129,19 +129,20 @@ func (s *Server) funcs() template.FuncMap {
 			}
 			return t.In(s.App.Settings.Location()).Format("2 Jan 2006, 15:04")
 		},
-		"bytes":  bytesText,
-		"num":    num,
-		"pct":    func(f float64) string { return fmt.Sprintf("%.0f%%", f*100) },
-		"trunc":  func(n int, s string) string { return model.Trunc(s, n) },
-		"dict":   dict,
-		"list":   func(v ...any) []any { return v },
-		"add":    func(a, b int) int { return a + b },
-		"sub":    func(a, b int) int { return a - b },
-		"join":   strings.Join,
-		"split":  strings.Split,
-		"lower":  strings.ToLower,
-		"has":    strings.Contains,
-		"prefix": strings.HasPrefix,
+		"bytes":    bytesText,
+		"num":      num,
+		"pct":      func(f float64) string { return fmt.Sprintf("%.0f%%", f*100) },
+		"trunc":    func(n int, s string) string { return model.Trunc(s, n) },
+		"dict":     dict,
+		"emptyset": func() map[int64]bool { return map[int64]bool{} },
+		"list":     func(v ...any) []any { return v },
+		"add":      func(a, b int) int { return a + b },
+		"sub":      func(a, b int) int { return a - b },
+		"join":     strings.Join,
+		"split":    strings.Split,
+		"lower":    strings.ToLower,
+		"has":      strings.Contains,
+		"prefix":   strings.HasPrefix,
 		"json": func(v any) template.JS {
 			b, _ := json.Marshal(v)
 			return template.JS(b)
@@ -319,6 +320,7 @@ type Page struct {
 	FlashErr string
 	ReadOnly bool
 	Public   bool
+	Notices  bool
 	Theme    string
 	Version  string
 	Data     any
@@ -337,7 +339,7 @@ func userOf(r *http.Request) *auth.User {
 
 func (s *Server) page(r *http.Request, title, nav string, data any) Page {
 	p := Page{Title: title, Site: s.App.Settings.Get("site.name"), User: userOf(r), Path: r.URL.Path, Nav: nav, Data: data, R: r, Base: s.App.Cfg.BaseURL,
-		ReadOnly: !s.App.DB.Writable(), Public: s.App.Settings.Bool("site.public"), Version: s.App.Version, Theme: "system"}
+		ReadOnly: !s.App.DB.Writable(), Public: s.App.Settings.Bool("site.public"), Notices: s.noticesOn(), Version: s.App.Version, Theme: "system"}
 	if c, err := r.Cookie("vk_theme"); err == nil {
 		switch c.Value {
 		case "light", "dark", "oled":

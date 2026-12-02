@@ -64,6 +64,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/agent/next", s.App.Relay.Next)
 	m.HandleFunc("POST /api/agent/done/{id}", s.App.Relay.Done)
 	s.accountRoutes()
+	s.noticeRoutes()
 	s.adminRoutes()
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { s.fail(w, r, library.ErrNotFound) })
 }

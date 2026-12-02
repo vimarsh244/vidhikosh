@@ -163,6 +163,9 @@ func (a *Auth) sessionToken(r *http.Request) string {
 	return c.Value
 }
 
+// SessionID identifies this browser's session without revealing its token.
+func (a *Auth) SessionID(r *http.Request) string { return secret.Hash(a.sessionToken(r))[:24] }
+
 // User returns who is signed in, or nil.
 func (a *Auth) User(ctx context.Context, r *http.Request) *User {
 	t := a.sessionToken(r)

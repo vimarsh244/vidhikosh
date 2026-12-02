@@ -1,11 +1,13 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -21,6 +23,8 @@ import (
 	"github.com/vimarsh244/vidhikosh/internal/auth"
 	"github.com/vimarsh244/vidhikosh/internal/config"
 	"github.com/vimarsh244/vidhikosh/internal/library"
+	"github.com/vimarsh244/vidhikosh/internal/notices"
+	"github.com/vimarsh244/vidhikosh/internal/replica"
 	"github.com/vimarsh244/vidhikosh/internal/secret"
 )
 
@@ -688,5 +692,82 @@ func TestMCP(t *testing.T) {
 	x.a.Lib.SetHidden(ctx, doc, true)
 	if _, bad := call(ses, "fetch", map[string]any{"id": fmt.Sprint(doc)}); !bad {
 		t.Fatal("hidden document was read")
+	}
+}
+
+func TestNoticesNeedSecondFactor(t *testing.T) {
+	x := newSite(t)
+	x.user("asha@firm.example", "reader")
+	if r, _ := x.get("/notices"); r.StatusCode != 404 {
+		t.Fatalf("module is off but answers %d", r.StatusCode)
+	}
+	// Turn it on, as NOTICES_ENABLED would.
+	cfg := x.a.Cfg
+	n, err := notices.New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), func() replica.SyncSettings { return replica.SyncSettings{Interval: time.Minute} }, func(error) {}, func(ctx context.Context) { <-ctx.Done() })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Replica.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	x.a.Notices = n
+	if err := x.a.Settings.Set(context.Background(), map[string]string{"notices.enabled": "true"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"/notices", "/notices/clients", "/notices/n/1", "/notices/f/1"} {
+		if r, _ := x.get(p); r.StatusCode != 303 || !strings.HasPrefix(r.Header.Get("Location"), "/notices/verify") {
+			t.Fatalf("%s: %d %s", p, r.StatusCode, r.Header.Get("Location"))
+		}
+	}
+	_, body := x.get("/notices/verify?next=/notices/clients")
+	key := regexp.MustCompile(`<code>([A-Z2-7]{32})</code>`).FindStringSubmatch(body)
+	if key == nil || !strings.Contains(body, `src="data:image/png;base64,`) {
+		t.Fatal("no key or QR code to set up")
+	}
+	if r, _ := x.post("/notices/verify", url.Values{"code": {"123456"}}); r.StatusCode != 303 || !strings.Contains(r.Header.Get("Location"), "verify") {
+		t.Fatal("wrong code let in")
+	}
+	r, body := x.post("/notices/verify", url.Values{"code": {notices.CodeNow(key[1])}, "next": {"/notices/clients"}})
+	if r.StatusCode != 200 || !strings.Contains(body, "Recovery codes") {
+		t.Fatalf("right code: %d", r.StatusCode)
+	}
+	r, _ = x.post("/notices/clients/0", url.Values{"name": {"Zephyr Ltd"}, "gstin": {"24AABCU9603R1ZX"}})
+	to := r.Header.Get("Location")
+	if _, body = x.get(to); !strings.Contains(body, "Zephyr Ltd") || !strings.Contains(body, "no consent recorded") {
+		t.Fatalf("client page: %s", to)
+	}
+	// Upload a notice through the form.
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	mw.WriteField("title", "Scrutiny")
+	mw.Close()
+	if r, err = x.c.Post(x.srv.URL+to+"/add", mw.FormDataContentType(), &buf); err != nil || r.StatusCode != 303 {
+		t.Fatalf("%v %v", r, err)
+	}
+	npage := r.Header.Get("Location")
+	if _, body = x.get(npage); !strings.Contains(body, "Scrutiny") {
+		t.Fatal("notice page")
+	}
+	x.post(npage, url.Values{"title": {"Scrutiny"}, "kind": {"asmt-10"}, "law": {"gst"}, "sections": {"61, 16(2)@cgst-act"}, "due": {"2026-12-30"}, "status": {"open"}})
+	if _, body = x.get(npage); !strings.Contains(body, `href="/acts/cgst-act/61"`) || !strings.Contains(body, `href="/acts/cgst-act/16"`) {
+		t.Fatal("no links to the law")
+	}
+	// Another signed-in person, with their own second step, sees none of it.
+	first := x.c
+	x.c = x.browser()
+	x.user("ravi@firm.example", "admin")
+	_, body = x.get("/notices/verify")
+	key = regexp.MustCompile(`<code>([A-Z2-7]{32})</code>`).FindStringSubmatch(body)
+	x.post("/notices/verify", url.Values{"code": {notices.CodeNow(key[1])}})
+	for _, p := range []string{to, npage} {
+		if r, body := x.get(p); r.StatusCode != 404 || strings.Contains(body, "Zephyr") {
+			t.Fatalf("%s: %d for someone without access", p, r.StatusCode)
+		}
+	}
+	// Public mode turns the module off.
+	x.c = first
+	x.a.Settings.Set(context.Background(), map[string]string{"site.public": "true"})
+	if r, _ := x.get("/notices"); r.StatusCode != 404 {
+		t.Fatal("notices on a public instance")
 	}
 }
