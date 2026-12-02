@@ -198,7 +198,7 @@ func (r *Runner) Schedule(ctx context.Context) {
 				if !x.Enabled {
 					continue
 				}
-				if time.Since(x.LastRun) >= x.Every {
+				if time.Since(x.LastRun) >= x.due() {
 					r.RunNow(ctx, x.Key)
 				}
 				if x.Backfill.Running && !x.Backfill.Done {
@@ -213,6 +213,15 @@ func (r *Runner) Schedule(ctx context.Context) {
 		case <-t.C:
 		}
 	}
+}
+
+// due is how long to wait after the last run. A site that was merely down is
+// tried again soon; one that refused or changed waits its turn.
+func (x Row) due() time.Duration {
+	if x.LastError != "" && x.Alarm == "" {
+		return min(x.Every, 30*time.Minute)
+	}
+	return x.Every
 }
 
 // RunNow queues a discovery.
