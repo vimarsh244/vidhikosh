@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+/vidhikosh
+/data/
+/cache/
+/bin/
+*.db
+*.db-wal
+*.db-shm
+*.db-litestream/
+.DS_Store
