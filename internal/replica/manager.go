@@ -95,13 +95,14 @@ type Manager struct {
 	marker Marker
 	lock   *os.File
 
-	mu      sync.Mutex
-	st      Status
-	ls      *litestream.Store
-	lsdb    *litestream.DB
-	synced  int64
-	dirtyAt time.Time
-	syncMu  sync.Mutex
+	mu        sync.Mutex
+	st        Status
+	syncStart time.Time
+	ls        *litestream.Store
+	lsdb      *litestream.DB
+	synced    int64
+	dirtyAt   time.Time
+	syncMu    sync.Mutex
 
 	writerCancel context.CancelFunc
 	writerDone   chan struct{}
@@ -545,6 +546,9 @@ func (m *Manager) Sync(ctx context.Context) error {
 	n := m.o.DB.Changes()
 	m.o.DB.ClearUrgent()
 	start := time.Now()
+	m.mu.Lock()
+	m.syncStart = start
+	m.mu.Unlock()
 	err := d.SyncAndWait(ctx)
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -561,7 +565,7 @@ func (m *Manager) Sync(ctx context.Context) error {
 
 func (m *Manager) loop(run context.Context) {
 	defer close(m.done)
-	tick := time.NewTicker(min(time.Second, m.o.TTL/10))
+	tick := time.NewTicker(min(250*time.Millisecond, m.o.TTL/10))
 	defer tick.Stop()
 	var lastRenew, lastTry, lastFollow, lastAttempt time.Time
 	lastRenew, lastFollow = time.Now(), time.Now()
@@ -666,7 +670,8 @@ func (m *Manager) due() bool {
 	s := m.o.Settings()
 	m.mu.Lock()
 	dirty := m.o.DB.Changes() != m.synced
-	since := m.st.LastSync
+	// From when the last sync began, so a slow sync does not stretch the gap.
+	since := m.syncStart
 	m.mu.Unlock()
 	if !dirty {
 		return false
