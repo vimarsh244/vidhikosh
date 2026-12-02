@@ -10,7 +10,9 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.117.1
 	github.com/aws/smithy-go v1.28.11
 	github.com/benbjohnson/litestream v0.5.18
+	github.com/klauspost/compress v1.20.5
 	github.com/mmcdole/gofeed v1.5.0
+	golang.org/x/net v0.62.0
 	modernc.org/sqlite v1.64.0
 )
 
@@ -55,7 +57,6 @@ require (
 	github.com/superfly/ltx v0.5.2 // indirect
 	github.com/tetratelabs/wazero v1.2.1 // indirect
 	github.com/wasilibs/go-re2 v1.3.0 // indirect
-	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/sync v0.24.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/text v0.43.0 // indirect

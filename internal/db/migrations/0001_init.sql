@@ -32,9 +32,8 @@ CREATE TABLE jobs (
   error TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL
 );
-CREATE INDEX jobs_ready ON jobs(state, run_at, priority);
+CREATE INDEX jobs_claim ON jobs(kind, state, priority DESC, run_at, id);
 CREATE UNIQUE INDEX jobs_live ON jobs(kind, key) WHERE key<>'' AND state IN ('queued','running');
-CREATE INDEX jobs_kind ON jobs(kind, state);
 
 CREATE TABLE sources (
   key TEXT PRIMARY KEY,

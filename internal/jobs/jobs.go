@@ -50,7 +50,13 @@ type kind struct {
 	// minPriority lets a kind hold back background work, for example outside
 	// its hours. Nil means no limit.
 	minPriority func() int
+	// perGroup limits jobs running at once for each key prefix before "|", so
+	// one slow site cannot hold every worker. Zero means no limit.
+	perGroup int
 }
+
+// PerGroup limits a registered kind per key prefix.
+func (q *Queue) PerGroup(name string, n int) { q.kinds[name].perGroup = n }
 
 // Queue runs jobs while this instance is the writer.
 type Queue struct {
@@ -193,9 +199,13 @@ func (q *Queue) claim(ctx context.Context, name string, k *kind) (j Job, ok bool
 		minP = k.minPriority()
 	}
 	now := time.Now().Unix()
+	cond := ""
+	if k.perGroup > 0 {
+		cond = fmt.Sprintf(` AND substr(key,1,instr(key,'|')) NOT IN (SELECT substr(key,1,instr(key,'|')) FROM jobs WHERE kind='%s' AND state='running' GROUP BY 1 HAVING count(*)>=%d)`, name, k.perGroup)
+	}
 	// A cheap read first, so idle polling never writes.
 	var one int
-	err = q.db.Read().QueryRowContext(ctx, `SELECT 1 FROM jobs WHERE kind=? AND state='queued' AND run_at<=? AND priority>=? LIMIT 1`, name, now, minP).Scan(&one)
+	err = q.db.Read().QueryRowContext(ctx, `SELECT 1 FROM jobs WHERE kind=? AND state='queued' AND run_at<=? AND priority>=?`+cond+` LIMIT 1`, name, now, minP).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return j, false, nil
 	}
@@ -205,7 +215,7 @@ func (q *Queue) claim(ctx context.Context, name string, k *kind) (j Job, ok bool
 	err = q.db.Write(ctx, func(tx *sql.Tx) error {
 		var p string
 		e := tx.QueryRowContext(ctx, `UPDATE jobs SET state='running', started_at=?, attempts=attempts+1 WHERE id=(
-			SELECT id FROM jobs WHERE kind=? AND state='queued' AND run_at<=? AND priority>=? ORDER BY priority DESC, run_at, id LIMIT 1)
+			SELECT id FROM jobs WHERE kind=? AND state='queued' AND run_at<=? AND priority>=?`+cond+` ORDER BY priority DESC, run_at, id LIMIT 1)
 			RETURNING id, kind, key, payload, priority, attempts`, now, name, now, minP).Scan(&j.ID, &j.Kind, &j.Key, &p, &j.Priority, &j.Attempts)
 		j.Payload = json.RawMessage(p)
 		return e
