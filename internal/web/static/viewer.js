@@ -256,13 +256,13 @@ function where() {
 let tick;
 addEventListener("scroll", () => { if (!tick) tick = requestAnimationFrame(() => { tick = 0; where(); }); }, { passive: true });
 
-function setView(v) {
+function setView(v, stay) {
   const keep = current;
   view = v; el.dataset.view = v; localStorage.setItem("vk-view", v);
   document.querySelectorAll("[data-view]").forEach(b => b.tagName === "BUTTON" && b.setAttribute("aria-pressed", b.dataset.view === v));
   lay();
   pages.forEach(p => p.drawn = 0);
-  pages[keep - 1]?.row.scrollIntoView();
+  if (!stay) pages[keep - 1]?.row.scrollIntoView();
   pages.slice(Math.max(0, keep - 2), keep + 2).forEach(draw);
 }
 document.querySelectorAll(".bar [data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
@@ -313,7 +313,7 @@ if (el.dataset.user === "true") {
   });
 }
 
-setView(view);
+setView(view, true);
 if (query) search(query, !+el.dataset.page);
 if (+el.dataset.page > 1) go(+el.dataset.page);
 else if (/^#p\d+$/.test(location.hash)) go(+location.hash.slice(2));
