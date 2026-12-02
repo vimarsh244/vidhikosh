@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vimarsh244/vidhikosh/internal/alerts"
 	"github.com/vimarsh244/vidhikosh/internal/config"
 	"github.com/vimarsh244/vidhikosh/internal/db"
 	"github.com/vimarsh244/vidhikosh/internal/httpx"
@@ -37,6 +38,7 @@ type App struct {
 	Lib      *library.Library
 	Index    *search.Index
 	Runner   *runner.Runner
+	Alerts   *alerts.Service
 	Started  time.Time
 	// Background runs while this instance is the writer.
 	Background []func(ctx context.Context)
@@ -44,6 +46,9 @@ type App struct {
 
 	wg     sync.WaitGroup
 	cancel context.CancelFunc
+	run    context.Context
+	busy   sync.Map
+	mirror storage.Store // replaced in tests
 }
 
 // New builds an App without starting it.
@@ -77,6 +82,7 @@ func New(cfg config.Config, version string, log *slog.Logger, relay httpx.Relay)
 	a.Runner = &runner.Runner{DB: a.DB, Lib: a.Lib, Queue: a.Queue, Client: a.Client, Settings: a.Settings, Log: log}
 	a.Lib.RegisterJobs(a.Runner.Resolve)
 	a.Runner.RegisterJobs()
+	a.Alerts = alerts.New(a.DB, a.Settings, a.Index, a.Lib, cfg.BaseURL, log)
 	o.Settings = func() replica.SyncSettings {
 		return replica.SyncSettings{Interval: a.Settings.Duration("sync.interval"), Urgent: a.Settings.Bool("sync.urgent")}
 	}
@@ -103,7 +109,7 @@ func (a *App) Start(ctx context.Context) error {
 		return err
 	}
 	run, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	a.cancel = cancel
+	a.run, a.cancel = run, cancel
 	if err := a.Index.Open(ctx); err != nil {
 		return fmt.Errorf("search index: %w", err)
 	}
@@ -128,7 +134,7 @@ func (a *App) writer(ctx context.Context) {
 		a.Log.Error("cannot register sources", "err", err)
 	}
 	var wg sync.WaitGroup
-	for _, f := range append([]func(context.Context){a.Queue.Run, a.Runner.Schedule, a.periodic}, a.Background...) {
+	for _, f := range append([]func(context.Context){a.Queue.Run, a.Runner.Schedule, a.periodic, a.Index.EmbedLoop, a.Alerts.Run}, a.Background...) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -148,17 +154,11 @@ func (a *App) periodic(ctx context.Context) {
 		if every <= 0 || time.Since(last(k)) < every {
 			return
 		}
-		err := f(ctx)
-		if ctx.Err() != nil {
+		if _, busy := a.busy.LoadOrStore(k, true); busy {
 			return
 		}
-		msg := ""
-		if err != nil {
-			msg = err.Error()
-			a.Log.Error("maintenance failed", "task", k, "err", err)
-		}
-		a.Settings.SetState(ctx, k, time.Now().UTC().Format(time.RFC3339))
-		a.Settings.SetState(ctx, k+".error", msg)
+		defer a.busy.Delete(k)
+		a.record(ctx, k, f(ctx))
 	}
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
@@ -172,6 +172,11 @@ func (a *App) periodic(ctx context.Context) {
 			do("snapshot", a.Settings.Duration("sync.search"), a.Index.Snapshot)
 			do("restoretest", a.Settings.Duration("sync.restoretest"), a.RestoreTest)
 		}
+		if a.Cfg.Mirror.Configured() {
+			do("mirror", a.Settings.Duration("sync.mirror"), a.MirrorBucket)
+		}
+		do("parquet", a.Settings.Duration("sync.parquet"), a.ExportParquet)
+		do("orphans", 7*24*time.Hour, a.CheckOrphans)
 		do("tidy", 24*time.Hour, a.tidy)
 	}
 }
