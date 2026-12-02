@@ -652,7 +652,11 @@ func (l *Library) parse(ctx context.Context, id int64) error {
 			d.Summary = ""
 		}
 	}
-	rel := refs.Relations(text)
+	// An advisory or a judgment talks about amendments; it does not make them.
+	var rel map[string]string
+	if amending[d.Kind] {
+		rel = refs.Relations(text)
+	}
 	mj, _ := json.Marshal(meta)
 	state := d.State
 	if state == "fetching" || state == "failed" || state == "listed" {

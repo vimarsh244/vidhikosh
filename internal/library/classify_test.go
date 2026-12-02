@@ -42,6 +42,9 @@ func TestNumberedKinds(t *testing.T) {
 		if numbered[k] {
 			t.Error(k)
 		}
+		if amending[k] != (k == "circular" || k == "gazette") {
+			t.Error(k)
+		}
 	}
 	if p := ParseText("Attention is drawn to the circular dated 12.03.2024 of the Board."); !p.Loose || p.IssuedOn != "2024-03-12" {
 		t.Errorf("%+v", p)

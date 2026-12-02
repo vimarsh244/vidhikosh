@@ -63,6 +63,9 @@ func matchLaw(s string) string {
 // numbered are the kinds whose own text states their number.
 var numbered = map[string]bool{"notification": true, "order": true, "rules": true, "regulation": true, "public-notice": true, "trade-notice": true}
 
+// amending are the kinds that can change another document.
+var amending = map[string]bool{"notification": true, "order": true, "rules": true, "regulation": true, "circular": true, "master-circular": true, "master-direction": true, "instruction": true, "public-notice": true, "trade-notice": true, "gazette": true, "act": true, "": true}
+
 var reNumLaw = regexp.MustCompile(`(?i)(customs|central excise|central tax|integrated tax|union territory tax|compensation cess)`)
 
 // numberLaw reads the subject from a number such as 100/2026-Customs (N.T.).
