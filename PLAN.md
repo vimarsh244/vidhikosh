@@ -1,6 +1,6 @@
 # Vidhikosh: plan
 
-*Working name. Written 2 Dec 2026, revised the same day for bucket-only state. This file is the plan; see the commit history for what is built.*
+*Working name. Written 2 Dec 2026, revised the same day for bucket-only state. This file is the plan, kept in step with what is built; section 15 says where it stands.*
 
 A **new, separate project**, not a fork of the feed reader. **Private GitHub repo** until it is built and tested, then public.
 
@@ -100,9 +100,9 @@ A self-hosted, open-source library of Indian tax and regulatory documents. It fe
 
 **Storage layout**
 - `originals/<sha256>.<ext>`: untouched, written once
-- `text/<sha256>/<page>.json`: text, method, confidence
+- `text/<sha256>/base.json.gz`: the text of the file; `text/<sha256>/<page>.json.gz`: pages read again by OCR, with word boxes
 - `thumbs/<sha256>/<page>.webp`
-- `db/app/`: periodic Litestream replica of `app.db`
+- `db/app/<generation>/`: Litestream replica of `app.db`. Each new writer starts a generation, so two can never write to one path
 - `db/search/<version>.zst`: index snapshots
 - `db/lease.json`, `db/marker.json`: writer lease, bucket identity
 - `export/<date>/*.parquet`: catalogue export
@@ -140,6 +140,8 @@ Tested on 2 Dec 2026, no CAPTCHA met:
 | **History** | `SearchMenu.aspx` → `btnPublish` → `SearchPublishDate.aspx` with `txtDateFrom`/`txtDateTo` (`dd-Mon-yyyy`), paged | 4 Nov 2026: 52 gazettes, including the one matched byte for byte earlier. 3 Nov 2020: 31 |
 | **File** | `https://egazette.gov.in/WriteReadData/<year>/<number>.pdf` | Direct PDF. 6 of 6 identical to Tax Publishers' copies |
 
+**As built:** the date search is used first, because it lists every gazette of a day; the recent list is the cross-check.
+
 Notes
 - Session URLs change, so follow each response's final URL and carry `__VIEWSTATE` forward.
 - Poll every 2 hours. The 100-item window covered about 3 days, so nothing is lost unless the app is down longer; then use the date search for the missed days.
@@ -160,20 +162,20 @@ Notes
 | IBBI | Circulars, notifications, orders pages | PDF | Circulars proven |
 | Income tax portal | Latest news pages | PDF | Proven. Selective, so a supplement to eGazette |
 | DGFT | Notification table | Scanned PDF, OCR | Proven |
-| Income tax forms | Portal downloads page | PDF, utilities | Page reads |
+| Income tax forms | Portal downloads page | PDF, utilities | Page reads; not built, upload |
 | GST Council | Meetings, AAR, AAAR | PDF | Lists proven |
-| GSTN advisories | `gst.gov.in/newsandupdates/read/<n>` | Script-rendered; find its data call | To solve |
+| GSTN advisories | `gst.gov.in/newsandupdates/read/<n>` | JSON behind the page (`fomessage/newsupdates`) | Live |
 | Budget | indiabudget.gov.in | PDF | Page has the links |
-| HSN / SAC | Official `HSN_SAC.xlsx` | Table | Proven, ~21,900 + 680 rows |
-| GST rates | CBIC rates page | Table | Page loads |
-| India Code | indiacode.gov.in (recently moved) | Acts | Untested |
-| High Courts | AWS open dataset (CC-BY-4.0, credit required), tax matters only | PDF | Proven on one case |
-| Supreme Court | AWS open dataset, sci.gov.in list | PDF | Listing proven |
+| HSN / SAC | Official `HSN_SAC.xlsx` | Table | Live, 22,609 codes |
+| GST rates | CBIC rates page | Table | CBIC has taken the table down. Rates come from the rate notifications |
+| India Code | indiacode.gov.in | Acts | robots.txt answers 500, so not fetched. CBIC's own Acts and rules are read section by section instead |
+| High Courts | AWS open dataset (CC-BY-4.0, credit required), tax matters only | PDF | Live (Gujarat checked) |
+| Supreme Court | AWS open dataset, sci.gov.in list | PDF | Live |
 | ITAT pronouncement lists | Notice board | PDF lists | Proven |
 | ITAT orders | Pasted official link or upload | PDF | 3 of 3 direct links opened |
-| CESTAT, NCLT, NCLAT | NCLAT pages; others need a person | – | NCLAT to explore, others CAPTCHA |
+| CESTAT, NCLT, NCLAT | NCLAT pages; others need a person | – | NCLAT live, others CAPTCHA |
 | CBDT circulars, MCA circulars | Upload, or official access | PDF | 403 to scripts |
-| EPFO, ICAI, state GST, RERA | Adapters added one by one | – | To explore |
+| EPFO, ICAI, Gujarat and Maharashtra GST | Adapters | PDF | Live. ICAI's file server refuses robots, so its files come by upload. RERA and other states: not built |
 
 State GST is many sites. Start with Gujarat and Maharashtra (change to suit your clients), then add more.
 
@@ -229,11 +231,13 @@ type Source interface {
 | `"Central Government" AND notification` | 24 ms |
 | `notification` (very common) | 31 ms |
 
-The file was 380 MB, about 3.8 GB per million pages if it scales evenly. The text repeats a small vocabulary, so real results will differ, and common-word queries should grow with size. Answers: separate indexes for statutes and judgments, an index without duplicate text, capped ranking of very common words. **Target:** first results under 100 ms at 500,000 pages, measured in milestone 2.
+The file was 380 MB, about 3.8 GB per million pages if it scales evenly. The text repeats a small vocabulary, so real results will differ, and common-word queries should grow with size. Answers: separate indexes for statutes and judgments, an index without duplicate text, capped ranking of very common words. **Target:** first results under 100 ms at 500,000 pages.
+
+**Measured again on the index as built** (300,017 synthetic pages, 1.06 GB, built in 34 minutes; ranking + filter counts, median of 7, on a busy laptop): most queries under 100 ms in total; `company*` 70 + 56 ms, `notification` 41 + 40, `the appellant` 60 + 51, `tax -penalty` 217 + 158. 500,000 pages was not measured. On the live library (16,688 pages) a warm search takes 4–14 ms.
 
 ## 8. UI
 
-Calm, dense, fast. Light, dark and OLED themes, good on phones, keyboard first.
+Calm, dense, fast. Light, dark and OLED themes, good on phones, keyboard first. Neutral surfaces, hairlines, one accent; IBM Plex Sans for the app and Source Serif for the text of the law, both self-hosted.
 
 - **Home:** today's documents by law, "what changed this week", due dates ahead, saved-search hits.
 - **Search:** results with filters at the side, preview pane, `j/k` movement.
@@ -330,7 +334,7 @@ Separate module, schema, bucket prefix and encryption key. It can only be enable
 ## 13. Deployment
 
 - **Dockerfile:** multi-stage; `debian-slim` runtime with Poppler, Tesseract `eng`+`hin`, fonts; non-root; healthcheck.
-- **docker-compose.yml** for Coolify: **one service, no required volume**. An override file publishes ports locally and adds MinIO.
+- **docker-compose.yml** for Coolify: **one service, no required volume**. An override file publishes ports locally and adds a small S3 server (versitygw; MinIO no longer publishes images).
 - Migrations run when the writer lease is held. Graceful shutdown. `/healthz`, `/readyz`, Prometheus `/metrics` (admin only).
 - **Backups:** Litestream history for point-in-time restore, optional mirror bucket, monthly automatic restore test.
 
@@ -353,8 +357,8 @@ Everything else (sign-in providers, SMTP, sources, embeddings) is set in admin, 
 
 - Each source has recorded fixtures, a parser test, and a live check run by hand (`make live SOURCE=egazette`).
 - **Drift alarm:** a source that returns nothing, or rows missing key fields, turns red in admin instead of failing silently.
-- Golden set: about 100 known documents and 50 real queries with expected top results, run before each release.
-- OCR test set: ten real scans in each language, character error rate tracked.
+- Golden set: 110 real documents and 51 queries with expected positions, part of `make check`.
+- OCR test set: 10 English and 5 Hindi pages whose text is known, made to look scanned (the library held only five Hindi pages with a trustworthy text layer). On 2 Dec 2026: 0.6% of characters wrong in English, 10.9% in Hindi (2% to 19% by page).
 - OAuth tests: PKCE, audience, redirect matching, token reuse, SSRF.
 - **Statelessness test:** kill the container mid-write, delete its disk, start again; compare every table, allowing only changes newer than the last sync to be missing. Repeat at 1 second, 5 minutes and 1 day, and confirm a clean stop loses nothing at any of them. Also two containers starting at once, a lost lease, a missing bucket and a corrupt replica.
 - Security: sanitised HTML, PDFs and images processed with size, page and time limits in a separate low-privilege process.
@@ -385,6 +389,19 @@ Everything is built, in this order, each step a working commit set.
 | 16 | Client notices module (off) | Private instance test |
 | 17 | Embeddings (off), hybrid search | Switch on and compare |
 | 18 | Mirror bucket, Parquet export, restore test, docs, screenshots, licence | README complete; you decide when to go public |
+
+**Where it stands (2 Dec 2026).** Everything above is built, with these exceptions.
+
+| Still to do | Why |
+|---|---|
+| Kill-and-restore on R2, rolling deploy on Coolify, source check from Mumbai (1) | Needs the server and bucket. Tested here against a local S3 server |
+| New gazettes unattended for a week (3) | Needs a running instance |
+| Real Mailcow sign-in (9) | Needs the client ID and secret |
+| Real Claude, ChatGPT and Open WebUI connections (10) | Needs a public address. The OAuth flow itself is tested |
+| Embeddings compared with plain search (17) | Needs an embeddings service. The vector search is tested, the API calls are not |
+| SEBI history | Its lists give the newest 25 each; older ones are not fetched |
+| Document dates on Maharashtra circulars | Some portal dates disagree with the paper; the portal's date is kept |
+| Licence, and going public (18) | Yours to decide |
 
 ## 16. Main risks
 
