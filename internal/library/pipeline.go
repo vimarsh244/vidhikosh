@@ -724,7 +724,7 @@ func queuePronounced(ctx context.Context, tx *sql.Tx, d Document, found []refs.R
 			continue
 		}
 		var held int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM refs WHERE kind='case' AND norm=? AND own=1`, r.Norm).Scan(&held); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM refs INDEXED BY refs_own WHERE kind='case' AND norm=? AND own=1`, r.Norm).Scan(&held); err != nil {
 			return err
 		}
 		if held > 0 {
@@ -759,6 +759,14 @@ func mergeRefs(in []refs.Ref) []refs.Ref {
 
 const linkable = `('notification','circular','instruction','order','gsr','so','case','gazette')`
 
+// linkOwn finds what a document cites. refs_own keeps it from reading every
+// other mention of the same number.
+const linkOwn = `UPDATE refs SET target_id=(
+		SELECT o.document_id FROM refs o INDEXED BY refs_own JOIN documents d ON d.id=o.document_id WHERE o.kind=refs.kind AND o.norm=refs.norm AND o.own=1 AND o.document_id<>refs.document_id
+		AND (refs.law='' OR o.law=refs.law OR refs.kind IN ('gsr','so','gazette','case') OR instr(refs.norm,':')>0)
+		GROUP BY o.norm HAVING count(DISTINCT o.document_id)=1)
+	WHERE document_id=? AND own=0 AND kind IN ` + linkable
+
 // linkEarlier points citations of document ?1, made before we had it, at it.
 // It starts from the document's own few numbers. Starting from the citations
 // reads every one we hold, which takes the only write lock for many seconds
@@ -772,11 +780,7 @@ const linkEarlier = `UPDATE refs SET target_id=?1 WHERE id IN (
 // records the relation each citation expresses.
 func linkRefs(ctx context.Context, tx *sql.Tx, id int64, rel map[string]string) error {
 	// What this document cites. A bare number must be unambiguous.
-	if _, err := tx.ExecContext(ctx, `UPDATE refs SET target_id=(
-			SELECT o.document_id FROM refs o JOIN documents d ON d.id=o.document_id WHERE o.kind=refs.kind AND o.norm=refs.norm AND o.own=1 AND o.document_id<>refs.document_id
-			AND (refs.law='' OR o.law=refs.law OR refs.kind IN ('gsr','so','gazette','case') OR instr(refs.norm,':')>0)
-			GROUP BY o.norm HAVING count(DISTINCT o.document_id)=1)
-		WHERE document_id=? AND own=0 AND kind IN `+linkable, id); err != nil {
+	if _, err := tx.ExecContext(ctx, linkOwn, id); err != nil {
 		return err
 	}
 	// Documents that cited this one before we had it.

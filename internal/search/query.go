@@ -695,7 +695,7 @@ func (x *Index) exact(ctx context.Context, q Query) ([]Hit, error) {
 	for _, r := range refs.Query(text) {
 		// Documents that are this reference come first. A section is not a
 		// document, so it lists the provision itself if we hold it.
-		rows, err := x.Lib.DB.Read().QueryContext(ctx, `SELECT DISTINCT r.document_id FROM refs r JOIN documents d ON d.id=r.document_id
+		rows, err := x.Lib.DB.Read().QueryContext(ctx, `SELECT DISTINCT r.document_id FROM refs r INDEXED BY refs_own JOIN documents d ON d.id=r.document_id
 			WHERE r.norm=? AND r.kind=? AND r.own=1 AND d.hidden=0 AND (?='' OR d.law=?) ORDER BY d.date DESC LIMIT 8`, r.Norm, r.Kind, q.Filters.Law, q.Filters.Law)
 		if err != nil {
 			return nil, err

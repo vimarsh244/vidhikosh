@@ -91,25 +91,28 @@ func TestLinkEarlier(t *testing.T) {
 }
 
 // It holds the only write lock, so it must never read the whole table.
-func TestLinkEarlierUsesIndexes(t *testing.T) {
-	rows, err := linkDB(t).Read().Query(`EXPLAIN QUERY PLAN `+linkEarlier, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	n := 0
-	for rows.Next() {
-		var id, parent, x int
-		var s string
-		if err := rows.Scan(&id, &parent, &x, &s); err != nil {
-			t.Fatal(err)
+func TestLinkingUsesIndexes(t *testing.T) {
+	r := linkDB(t).Read()
+	for name, c := range map[string]struct{ q, index string }{"linkOwn": {linkOwn, "refs_own"}, "linkEarlier": {linkEarlier, "refs_norm"}} {
+		rows, err := r.Query(`EXPLAIN QUERY PLAN `+c.q, 1)
+		if err != nil {
+			t.Fatal(name, err)
 		}
-		n++
-		if strings.HasPrefix(s, "SCAN") {
-			t.Errorf("reads a whole table: %s", s)
+		var plan []string
+		for rows.Next() {
+			var id, parent, x int
+			var s string
+			if err := rows.Scan(&id, &parent, &x, &s); err != nil {
+				t.Fatal(err)
+			}
+			plan = append(plan, s)
+			if strings.HasPrefix(s, "SCAN") {
+				t.Errorf("%s reads a whole table: %s", name, s)
+			}
 		}
-	}
-	if n == 0 {
-		t.Error("no plan")
+		rows.Close()
+		if !strings.Contains(strings.Join(plan, "; "), c.index+" ") {
+			t.Errorf("%s does not use %s: %s", name, c.index, plan)
+		}
 	}
 }
