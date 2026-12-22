@@ -15,6 +15,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -25,6 +26,7 @@ import (
 	"github.com/vimarsh244/vidhikosh/internal/jobs"
 	"github.com/vimarsh244/vidhikosh/internal/model"
 	"github.com/vimarsh244/vidhikosh/internal/reader"
+	"github.com/vimarsh244/vidhikosh/internal/refs"
 	"github.com/vimarsh244/vidhikosh/internal/settings"
 	"github.com/vimarsh244/vidhikosh/internal/storage"
 )
@@ -283,8 +285,8 @@ type Related struct {
 
 // RelationLabel names a relation for display.
 func (r Related) RelationLabel() string {
-	out := map[string]string{"amends": "Amends", "supersedes": "Supersedes", "rescinds": "Rescinds", "corrigendum": "Corrects", "extends": "Extends", "issued-under": "Issued under", "appeal-from": "Appeal from", "cites": "Cites"}
-	in := map[string]string{"amends": "Amended by", "supersedes": "Superseded by", "rescinds": "Rescinded by", "corrigendum": "Corrected by", "extends": "Extended by", "issued-under": "Issued under this", "appeal-from": "Appealed in", "cites": "Cited by"}
+	out := map[string]string{"amends": "Amends", "supersedes": "Replaces", "rescinds": "Rescinds", "corrigendum": "Corrects", "extends": "Extends", "issued-under": "Issued under", "appeal-from": "Appeal from", "cites": "Cites"}
+	in := map[string]string{"amends": "Amended by", "supersedes": "Replaced by", "rescinds": "Rescinded by", "corrigendum": "Corrected by", "extends": "Extended by", "issued-under": "Issued under this", "appeal-from": "Appealed in", "cites": "Cited by"}
 	if r.Incoming {
 		return in[r.Relation]
 	}
@@ -370,9 +372,8 @@ type textObject struct {
 	Pages []reader.Page `json:"pages"`
 }
 
-func textKey(sha string) string         { return "text/" + sha + "/base.json.gz" }
-func pageKey(sha string, n int) string  { return fmt.Sprintf("text/%s/%05d.json.gz", sha, n) }
-func thumbKey(sha string, n int) string { return fmt.Sprintf("thumbs/%s/%05d.jpg", sha, n) }
+func textKey(sha string) string        { return "text/" + sha + "/base.json.gz" }
+func pageKey(sha string, n int) string { return fmt.Sprintf("text/%s/%05d.json.gz", sha, n) }
 func gz(v any) ([]byte, error) {
 	var b bytes.Buffer
 	w := gzip.NewWriter(&b)
@@ -515,30 +516,35 @@ func (l *Library) PageInfos(ctx context.Context, sha string) ([]PageInfo, error)
 	return out, rows.Err()
 }
 
-// Thumb returns a page image, making and storing it on first use.
-func (l *Library) Thumb(ctx context.Context, f File, page int) (*os.File, error) {
-	if !f.IsPDF() || page < 1 || page > max(1, f.Pages) {
-		return nil, ErrNotFound
+// ByNumber lists the documents that have this official number.
+func (l *Library) ByNumber(ctx context.Context, number string) ([]int64, error) {
+	var out []int64
+	add := func(q string, args ...any) error {
+		rows, err := l.DB.Read().QueryContext(ctx, q, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				return err
+			}
+			if !slices.Contains(out, id) {
+				out = append(out, id)
+			}
+		}
+		return rows.Err()
 	}
-	k := thumbKey(f.SHA, page)
-	if t, err := l.Cache.Open(ctx, k); err == nil {
-		return t, nil
-	} else if !errors.Is(err, storage.ErrNotFound) {
-		return nil, err
+	if err := add(`SELECT id FROM documents WHERE hidden=0 AND number=? COLLATE NOCASE LIMIT 5`, number); err != nil || len(out) > 0 {
+		return out, err
 	}
-	src, err := l.OpenOriginal(ctx, f)
-	if err != nil {
-		return nil, err
+	for _, r := range refs.Query(number) {
+		if err := add(`SELECT DISTINCT r.document_id FROM refs r JOIN documents d ON d.id=r.document_id WHERE r.norm=? AND r.kind=? AND r.own=1 AND d.hidden=0 LIMIT 5`, r.Norm, r.Kind); err != nil || len(out) > 0 {
+			return out, err
+		}
 	}
-	src.Close()
-	b, err := reader.Thumbnail(ctx, src.Name(), page, 360)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := l.Store.Put(ctx, k, b, "image/jpeg", storage.Cond{}); err != nil {
-		return nil, err
-	}
-	return l.Cache.Open(ctx, k)
+	return out, nil
 }
 
 // DocText joins the text of a document's files with page marks, preferring

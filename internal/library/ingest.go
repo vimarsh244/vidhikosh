@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -59,10 +60,13 @@ func (l *Library) NewIngester(ctx context.Context, info sources.Info, backfill b
 	return g, hq.Err()
 }
 
+// reSubject is the label some sites print before a title.
+var reSubject = regexp.MustCompile(`(?i)^(subject|sub)\s*[:–-]+\s*`)
+
 // Emit records one item.
 func (g *Ingester) Emit(ctx context.Context, it sources.Item) error {
 	g.Found++
-	it.Title = model.Trunc(model.Calm(model.Clean(it.Title)), 1000)
+	it.Title = model.Trunc(model.Calm(reSubject.ReplaceAllString(model.Clean(it.Title), "")), 1000)
 	if j := it.Judgment; j != nil {
 		j.Petitioner, j.Respondent = model.Calm(j.Petitioner), model.Calm(j.Respondent)
 	}

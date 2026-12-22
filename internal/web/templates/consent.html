@@ -1,8 +1,5 @@
-{{define "main"}}{{$c := .Data.C}}{{$names := .Data.Names}}<section class="login card"><h1>Connect {{$c.Client}}?</h1>
-<p>Signed in as {{$c.Email}}. This app wants to:</p>
-<form method="post" action="/oauth/authorize" class="stack"><input type="hidden" name="request" value="{{$c.Request}}">
-<ul class="scopes">{{range $c.Scopes}}<li>{{if eq . "library:read"}}<span class="tickmark" aria-hidden="true">✓</span> {{index $names .}}{{else}}<label class="tick"><input type="checkbox" name="scope.{{.}}" value="1"> {{index $names .}}</label>{{end}}</li>{{end}}</ul>
-<p class="dim">It cannot change anything. You can disconnect it at any time in your account.</p>
-<p class="dim">{{if $c.Verified}}Identified by <span class="hash">{{$c.ClientURI}}</span>.{{else}}This app chose its own name, so check where it leads.{{end}} You will return to <b>{{$c.Host}}</b>{{if $c.Local}}, an app on this computer{{end}}.</p>
-{{if $c.Local}}<p class="banner">Only continue if you just started this from an app on this computer.</p>{{end}}
-<div class="inline"><button class="btn" name="decision" value="allow">Connect</button><button class="btn small" name="decision" value="deny">Cancel</button></div></form></section>{{end}}
+{{define "cover"}}You are signed in as {{.Data.C.Email}}.{{end}}
+{{define "main"}}{{$c := .Data.C}}{{$names := .Data.Names}}<h1>Let {{$c.Client}} read the library for you?</h1><p class="lead">It will act as you, until you disconnect it in your account.</p>
+<form method="post" action="/oauth/authorize"><input type="hidden" name="request" value="{{$c.Request}}"><ul>{{range $c.Scopes}}{{if eq . "library:read"}}<li class="r"><span>It can</span><div>{{index $names .}}</div></li>{{end}}{{end}}<li class="r"><span>It cannot</span><div>Change anything, or see client notices</div></li>{{range $c.Scopes}}{{if ne . "library:read"}}<li class="r"><span>You choose</span><div><label class="tick"><input type="checkbox" name="scope.{{.}}" value="1"> {{index $names .}}</label></div></li>{{end}}{{end}}
+<li class="r"><span>Goes to</span><div>{{$c.Host}}{{if $c.Local}}, an app on this computer{{end}}<small>{{if $c.Verified}}Identified by {{$c.ClientURI}}{{else}}The app chose its own name, so check this address{{end}}</small></div></li></ul>
+{{if $c.Local}}<p class="slip flat">Only continue if you have just started this from an app on this computer.</p>{{end}}<button class="btn mt" name="decision" value="allow">Allow</button><button class="btn out" name="decision" value="deny">Do not allow</button></form>{{end}}

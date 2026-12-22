@@ -647,7 +647,7 @@ func (l *Library) parse(ctx context.Context, id int64) error {
 		}
 	}
 	if d.Summary == "" && !isJudgment {
-		d.Summary = model.Trunc(firstSentence(text), 300)
+		d.Summary = shorten(firstSentence(text), 300)
 		if strings.EqualFold(d.Summary, d.Title) {
 			d.Summary = ""
 		}
@@ -812,7 +812,7 @@ func linkRefs(ctx context.Context, tx *sql.Tx, id int64, rel map[string]string) 
 	return err
 }
 
-var subjLine = regexp.MustCompile(`(?is)\bsub(?:ject)?\s*[:.—–-]+\s*(.{20,400}?)(?:\n\s*\n|(?:-|–|—)?\s*reg(?:arding)?\.?|\n\s*(?:Sir|Madam|In exercise|Attention|Reference|Kind))`)
+var subjLine = regexp.MustCompile(`(?is)\b(?:subject\s*[:.—–-]+|sub\s*(?:[:.—–]+-*|-+\s))\s*(.{20,400}?)(?:\n\s*\n|(?:-|–|—)?\s*reg(?:arding)?\.?|\n\s*(?:Sir|Madam|In exercise|Attention|Reference|Kind))`)
 
 // firstSentence picks a short description from the text.
 func firstSentence(text string) string {
@@ -824,9 +824,21 @@ func firstSentence(text string) string {
 		return model.Clean(m[1])
 	}
 	if i := strings.Index(head, "In exercise of"); i >= 0 {
-		return model.Trunc(model.Clean(head[i:min(len(head), i+500)]), 300)
+		return model.Clean(strings.ToValidUTF8(head[i:min(len(head), i+1200)], ""))
 	}
 	return ""
+}
+
+// shorten cuts a sentence between two words.
+func shorten(s string, n int) string {
+	t := model.Trunc(s, n)
+	if t == s {
+		return s
+	}
+	if i := strings.LastIndexByte(t, ' '); i > 0 {
+		t = strings.TrimRight(t[:i], " ,;:(") + "…"
+	}
+	return t
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

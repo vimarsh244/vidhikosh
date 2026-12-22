@@ -22,6 +22,9 @@ func init() {
 // Calm turns text written in capitals into title case, leaving abbreviations
 // and codes. Text that already has small letters is returned as it is.
 func Calm(s string) string {
+	if s == "OTHER" || s == "OTHERS" { // the usual last line of a tariff heading
+		return "O" + strings.ToLower(s[1:])
+	}
 	var up, low int
 	for _, r := range s {
 		if unicode.IsUpper(r) {

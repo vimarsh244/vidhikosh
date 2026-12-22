@@ -28,7 +28,7 @@ const itNews = "https://www.incometax.gov.in/iec/foportal/latest-news"
 func (incomeTax) Info() Info {
 	return Info{Key: "incometax", Name: "Income Tax portal", Home: "https://www.incometax.gov.in/",
 		Covers:   "Notifications, circulars and announcements linked from the portal's latest news.",
-		Missing:  "The portal is selective. The gazette has every notification; CBDT circulars on incometaxindia.gov.in refuse scripts and come by upload.",
+		Missing:  "The portal is selective. The gazette has every notification; CBDT circulars are on incometaxindia.gov.in, which refuses scripts, so they come by upload.",
 		Schedule: 3 * time.Hour, Delay: 2 * time.Second, Laws: []string{"income-tax"}, Priority: 8,
 		Check: itNews, CheckWant: "up-date"}
 }

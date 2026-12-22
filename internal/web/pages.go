@@ -7,7 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -29,9 +29,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /search", s.reader(s.search))
 	m.HandleFunc("GET /d/{id}/{slug}", s.reader(s.document))
 	m.HandleFunc("GET /d/{id}", s.reader(s.document))
-	m.HandleFunc("GET /preview/{id}", s.reader(s.preview))
+	m.HandleFunc("GET /index", s.reader(s.index))
 	m.HandleFunc("GET /files/{sha}", s.reader(s.file))
-	m.HandleFunc("GET /thumb/{sha}/{page}", s.reader(s.thumb))
 	m.HandleFunc("GET /api/suggest", s.reader(s.suggest))
 	m.HandleFunc("GET /api/text/{sha}", s.reader(s.apiText))
 	m.HandleFunc("GET /api/page/{sha}/{page}", s.reader(s.apiPage))
@@ -71,36 +70,100 @@ func (s *Server) routes() {
 
 func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	days, err := s.App.Lib.Latest(ctx, "", 60)
+	latest, err := s.App.Lib.Latest(ctx, "", 60)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	now := time.Now().In(s.App.Settings.Location())
-	week, err := s.App.Lib.LawCounts(ctx, now.AddDate(0, 0, -7).Format("2006-01-02"))
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	most := 1
-	for _, c := range week {
-		most = max(most, c.N)
-	}
+	from := now.AddDate(0, 0, -6).Format("2006-01-02")
 	due, err := s.App.Lib.DueDates(ctx, now.Format("2006-01-02"), now.AddDate(0, 0, 21).Format("2006-01-02"))
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	if len(due) > 8 {
-		due = due[:8]
-	}
-	var total int
-	s.App.DB.Read().QueryRowContext(ctx, `SELECT count(*) FROM documents WHERE hidden=0 AND state<>'skipped'`).Scan(&total)
-	var saved []savedSearch
+	var total, week int
+	s.App.DB.Read().QueryRowContext(ctx, `SELECT count(*), coalesce(sum(date>=? AND date<=?),0) FROM documents WHERE hidden=0 AND state<>'skipped'`, from, now.Format("2006-01-02")).Scan(&total, &week)
+	var fresh []savedSearch
+	var gone []library.Related
 	if u := userOf(r); u != nil && u.ID != 0 {
-		saved, _ = s.savedSearches(ctx, u.ID, true)
+		saved, _ := s.savedSearches(ctx, u.ID, true)
+		for _, x := range saved {
+			for _, d := range x.Docs {
+				if d.Date >= from {
+					x.New++
+				}
+			}
+			if x.New > 0 {
+				fresh = append(fresh, x)
+			}
+		}
+		gone = s.replacedMarks(ctx, u.ID, now.AddDate(0, 0, -30).Format("2006-01-02"))
 	}
-	s.render(w, r, "home", s.page(r, "", "home", map[string]any{"Days": days, "Week": week, "Most": most, "Due": due, "Total": total, "Saved": saved, "Setup": total == 0 && userOf(r).IsAdmin()}))
+	days, more := homeDays(latest, 14)
+	s.render(w, r, "home", s.page(r, "Today", "home", map[string]any{"Date": now.Format("Mon 2 January"), "Days": days, "More": more, "From": from, "Week": week, "Ahead": dueAhead(due, now, 5), "Total": total, "Fresh": fresh, "Gone": gone, "Setup": total == 0 && userOf(r).IsAdmin()}))
+}
+
+// homeDay is a day on Today. Pronouncement lists are kept apart: there
+// are many each day and few people need them.
+type homeDay struct {
+	Date        string
+	Docs, Lists []library.Document
+}
+
+func homeDays(gs []library.DayGroup, limit int) (out []homeDay, more bool) {
+	n := 0
+	for _, g := range gs {
+		if n >= limit {
+			return out, true
+		}
+		h := homeDay{Date: g.Date}
+		for _, l := range g.ByLaw() {
+			for _, d := range l.Docs {
+				if d.Kind == "cause-list" {
+					h.Lists = append(h.Lists, d)
+				} else {
+					h.Docs = append(h.Docs, d)
+				}
+			}
+		}
+		n += len(h.Docs)
+		out = append(out, h)
+	}
+	return out, false
+}
+
+// dueDay is a day with something due on it.
+type dueDay struct {
+	Date, Weekday, Month, M string
+	Day, In, More           int
+	Items                   []library.DueDate
+}
+
+// dueAhead gathers dates by day, for the first days that have any.
+func dueAhead(due []library.DueDate, now time.Time, days int) []dueDay {
+	const show = 3
+	today, _ := time.Parse("2006-01-02", now.Format("2006-01-02"))
+	var out []dueDay
+	for _, d := range due {
+		if len(out) == 0 || out[len(out)-1].Date != d.On {
+			t, err := time.Parse("2006-01-02", d.On)
+			if err != nil {
+				continue
+			}
+			if len(out) == days {
+				break
+			}
+			out = append(out, dueDay{Date: d.On, Weekday: t.Format("Monday"), Month: t.Format("January"), M: t.Format("2006-01"), Day: t.Day(), In: int(t.Sub(today).Hours() / 24)})
+		}
+		x := &out[len(out)-1]
+		if len(x.Items) < show {
+			x.Items = append(x.Items, d)
+		} else {
+			x.More++
+		}
+	}
+	return out
 }
 
 func (s *Server) search(w http.ResponseWriter, r *http.Request) {
@@ -138,23 +201,18 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	v := r.URL.Query()
 	v.Del("page")
 	pages := (res.Total + q.PerPage - 1) / q.PerPage
-	type chip struct{ Key, Label string }
-	var chips []chip
+	picked := map[string]string{}
 	f := q.Filters
-	for _, c := range []chip{{"law", model.LawShort(f.Law)}, {"kind", model.KindName(f.Kind)}, {"court", model.CourtName(f.Court)}, {"authority", f.Authority}, {"language", f.Language}, {"year", f.Year}, {"source", f.Source}, {"from", f.From}, {"to", f.To}} {
-		if v.Get(c.Key) != "" {
-			chips = append(chips, c)
+	for k, label := range map[string]string{"law": model.LawShort(f.Law), "kind": model.KindName(f.Kind), "court": model.CourtName(f.Court), "authority": f.Authority, "language": f.Language, "year": f.Year, "source": f.Source, "from": f.From, "to": f.To} {
+		if v.Get(k) != "" {
+			picked[k] = label
 		}
 	}
 	title := "Search"
 	if q.Raw != "" {
 		title = q.Raw
 	}
-	p := s.page(r, title, "search", map[string]any{"Res": res, "Q": q, "V": v, "Pages": pages, "Recent": recent, "Chips": chips})
-	if r.Header.Get("HX-Target") == "results" {
-		s.part(w, r, "results", p)
-		return
-	}
+	p := s.page(r, title, "search", map[string]any{"Res": res, "Q": q, "V": v, "Pages": pages, "Recent": recent, "Picked": picked})
 	s.render(w, r, "search", p)
 }
 
@@ -364,41 +422,6 @@ func citation(d library.Document, j library.Judgment, court bool) string {
 	return strings.Join(p, ", ")
 }
 
-func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
-	d, ok := s.loadDoc(w, r)
-	if !ok {
-		return
-	}
-	files, err := s.App.Lib.Files(r.Context(), d.ID)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-	page = max(1, page)
-	var text string
-	var f library.File
-	if len(files) > 0 {
-		f = files[0]
-		for _, x := range files {
-			if x.SHA == r.URL.Query().Get("file") {
-				f = x
-			}
-		}
-		pages, err := s.App.Lib.Text(r.Context(), f.SHA)
-		if err != nil {
-			s.fail(w, r, err)
-			return
-		}
-		if page <= len(pages) {
-			text = pages[page-1].Text
-		}
-	}
-	terms := search.Parse(r.URL.Query().Get("q")).Terms(s.App.Lib.Synonyms(r.Context()))
-	rel, _ := s.App.Lib.Related(r.Context(), d.ID, 6)
-	s.part(w, r, "preview", map[string]any{"Doc": d, "File": f, "Page": page, "Text": search.Mark(model.Trunc(text, 6000), terms), "Related": rel, "Q": r.URL.Query().Get("q")})
-}
-
 // file serves an original. Anything that is not a PDF is downloaded, never
 // displayed, so a hostile file cannot run here.
 func (s *Server) file(w http.ResponseWriter, r *http.Request) {
@@ -436,27 +459,6 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 	}
 	h.Set("Content-Disposition", fmt.Sprintf(`%s; filename="%s.%s"`, disp, name, f.Ext()))
 	http.ServeContent(w, r, "", f.FetchedAt, src)
-}
-
-func (s *Server) thumb(w http.ResponseWriter, r *http.Request) {
-	f, visible, err := s.App.Lib.FileBySHA(r.Context(), r.PathValue("sha"))
-	if err == nil && !visible && !userOf(r).CanEdit() {
-		err = library.ErrNotFound
-	}
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	n, _ := strconv.Atoi(r.PathValue("page"))
-	t, err := s.App.Lib.Thumb(r.Context(), f, n)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	defer t.Close()
-	w.Header().Set("Content-Type", "image/jpeg")
-	w.Header().Set("Cache-Control", "private, max-age=604800")
-	http.ServeContent(w, r, "", time.Time{}, t)
 }
 
 type apiPageInfo struct {
@@ -499,7 +501,7 @@ func (s *Server) apiText(w http.ResponseWriter, r *http.Request) {
 	for i, p := range infos {
 		out[i] = apiPageInfo{N: p.Page, Method: p.Method, Confidence: p.Confidence, NeedsOCR: p.NeedsOCR, Language: p.Language}
 		if p.Page >= 1 && p.Page <= len(pages) {
-			out[i].Text = pages[p.Page-1].Text
+			out[i].Text = reader.Tidy(pages[p.Page-1].Text)
 		}
 	}
 	s.json(w, 200, map[string]any{"pages": out})
@@ -581,6 +583,8 @@ func (s *Server) law(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "law", s.page(r, model.LawName(key), "laws", map[string]any{"Law": key, "Kinds": kinds, "Days": days, "Acts": library.ActsOf(key)}))
 }
 
+var reNumber = regexp.MustCompile(`^\d+[A-Za-z]{0,3}$`)
+
 func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 	a, ok := library.ActByKey(r.PathValue("act"))
 	if !ok {
@@ -597,11 +601,27 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	if num := strings.TrimSpace(r.URL.Query().Get("s")); reNumber.MatchString(num) {
+		http.Redirect(w, r, "/acts/"+a.Key+"/"+num, http.StatusSeeOther)
+		return
+	}
 	n := map[string]int{}
 	for _, c := range cited {
 		n[strings.ToLower(c.Number)] = c.N
 	}
-	s.render(w, r, "act", s.page(r, a.Title, "laws", map[string]any{"Act": a, "Cited": cited, "Held": held, "N": n}))
+	type chapter struct {
+		Name string
+		List []library.Provision
+	}
+	var chapters []chapter
+	for _, x := range held {
+		if len(chapters) == 0 || chapters[len(chapters)-1].Name != x.Chapter {
+			chapters = append(chapters, chapter{Name: x.Chapter})
+		}
+		c := &chapters[len(chapters)-1]
+		c.List = append(c.List, x)
+	}
+	s.render(w, r, "act", s.page(r, a.Title, "laws", map[string]any{"Act": a, "Cited": cited, "Chapters": chapters, "N": n}))
 }
 
 func (s *Server) section(w http.ResponseWriter, r *http.Request) {
@@ -643,55 +663,80 @@ func (s *Server) section(w http.ResponseWriter, r *http.Request) {
 	if a.Kind == "rule" {
 		word = "Rule"
 	}
-	s.render(w, r, "section", s.page(r, word+" "+strings.ToUpper(num)+", "+a.Short, "laws", map[string]any{"Act": a, "Num": strings.ToUpper(num), "Word": word, "Groups": groups, "Versions": vers, "Total": len(docs)}))
+	var shown library.Provision
+	var text []clause
+	if len(vers) > 0 {
+		shown = vers[0]
+		for _, v := range vers {
+			if strconv.FormatInt(v.ID, 10) == r.URL.Query().Get("v") {
+				shown = v
+			}
+		}
+		all, _ := s.App.Lib.Provisions(r.Context(), a.Key)
+		held := map[string]bool{}
+		for _, x := range all {
+			held[strings.ToLower(x.Number)] = !strings.EqualFold(x.Number, num)
+		}
+		text = clauses(shown.Body, a.Key, word, held)
+	}
+	s.render(w, r, "section", s.page(r, word+" "+strings.ToUpper(num)+", "+a.Short, "laws", map[string]any{"Act": a, "Num": strings.ToUpper(num), "Word": word, "Groups": groups, "Versions": vers, "Shown": shown, "Text": text, "Total": len(docs)}))
 }
 
 func (s *Server) compare(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
 	q := r.URL.Query()
 	data := map[string]any{"A": q.Get("a"), "B": q.Get("b")}
 	if q.Get("a") != "" && q.Get("b") != "" {
 		la, ta, err1 := s.compareText(r, q.Get("a"))
 		lb, tb, err2 := s.compareText(r, q.Get("b"))
+		if lb.Date != "" && la.Date > lb.Date { // the older one goes first
+			la, ta, lb, tb = lb, tb, la, ta
+		}
 		if err := errors.Join(err1, err2); err != nil {
 			data["Err"] = errText(err)
 		} else {
 			d := Diff(ta, tb)
-			data["LabelA"], data["LabelB"], data["Rows"], data["Added"], data["Removed"] = la, lb, d.Rows, d.Added, d.Removed
+			same, deltas := 0, false
+			for _, x := range d.Rows {
+				if x.Kind == "same" {
+					same++
+				}
+				deltas = deltas || x.Delta() != ""
+			}
+			data["SideA"], data["SideB"], data["Rows"], data["Same"], data["Changed"], data["Deltas"], data["Only"] = la, lb, d.Rows, same, len(d.Rows)-same, deltas, same > 12 && same < len(d.Rows)
 		}
 	}
-	_ = ctx
 	s.render(w, r, "compare", s.page(r, "Compare", "laws", data))
 }
 
+// compareSide is one of the two things being compared.
+type compareSide struct{ Name, URL, Date, Title string }
+
 // compareText accepts a document ("d123"), or a provision version ("v45").
-func (s *Server) compareText(r *http.Request, ref string) (label, text string, err error) {
+func (s *Server) compareText(r *http.Request, ref string) (side compareSide, text string, err error) {
 	ctx := r.Context()
-	if i := strings.Index(ref, "/d/"); i >= 0 {
-		ref = "d" + strings.SplitN(ref[i+3:], "/", 2)[0]
+	id, e := strconv.ParseInt(strings.TrimPrefix(ref, "v"), 10, 64)
+	if e == nil && ref[0] == 'v' {
+		var num, act, slug, heading, seen string
+		err = s.App.DB.Read().QueryRowContext(ctx, `SELECT v.body,p.number,p.heading,a.short,a.slug,v.seen_on FROM provision_versions v JOIN provisions p ON p.id=v.provision_id JOIN acts a ON a.id=p.act_id WHERE v.id=?`, id).Scan(&text, &num, &heading, &act, &slug, &seen)
+		name := act + ", section " + num
+		if a, ok := library.ActByKey(slug); ok && a.Kind == "rule" {
+			name = act + ", rule " + num
+		}
+		return compareSide{Name: name, Title: name, URL: "/acts/" + slug + "/" + num, Date: seen}, library.LawText(text, num, heading), err
 	}
-	if len(ref) < 2 {
-		return "", "", errors.New("choose two documents")
-	}
-	id, e := strconv.ParseInt(ref[1:], 10, 64)
-	if e != nil {
-		return "", "", errors.New("paste a document's address, or its number such as d123")
-	}
-	if ref[0] == 'v' {
-		var num, act, seen string
-		err = s.App.DB.Read().QueryRowContext(ctx, `SELECT v.body,p.number,a.short,v.seen_on FROM provision_versions v JOIN provisions p ON p.id=v.provision_id JOIN acts a ON a.id=p.act_id WHERE v.id=?`, id).Scan(&text, &num, &act, &seen)
-		return act + " " + num + ", as seen " + niceDate(seen), text, err
+	if id, err = s.docRef(ctx, ref); err != nil {
+		return side, "", err
 	}
 	d, err := s.App.Lib.Get(ctx, id)
 	if err != nil {
-		return "", "", err
+		return side, "", err
 	}
 	if d.Hidden && !userOf(r).CanEdit() {
-		return "", "", library.ErrNotFound
+		return side, "", library.ErrNotFound
 	}
 	pages, err := s.App.Lib.DocText(ctx, id)
 	if err != nil {
-		return "", "", err
+		return side, "", err
 	}
 	var b strings.Builder
 	for _, p := range pages {
@@ -704,7 +749,7 @@ func (s *Server) compareText(r *http.Request, ref string) (label, text string, e
 			break
 		}
 	}
-	return strings.TrimSpace(d.Number + " " + d.Title), b.String(), nil
+	return compareSide{Name: first(d.Number, model.Trunc(d.Title, 60)), Title: d.Title, URL: d.URL(), Date: d.Date}, b.String(), nil
 }
 
 func (s *Server) calendar(w http.ResponseWriter, r *http.Request) {
@@ -724,6 +769,7 @@ func (s *Server) calendar(w http.ResponseWriter, r *http.Request) {
 		N     int
 		In    bool
 		Today bool
+		Past  bool
 		Due   []library.DueDate
 	}
 	by := map[string][]library.DueDate{}
@@ -734,14 +780,20 @@ func (s *Server) calendar(w http.ResponseWriter, r *http.Request) {
 	start := m.AddDate(0, 0, -(int(m.Weekday())+6)%7)
 	for d := start; d.Before(end.AddDate(0, 0, 1)) || d.Weekday() != time.Monday; d = d.AddDate(0, 0, 1) {
 		k := d.Format("2006-01-02")
-		cells = append(cells, cell{k, d.Day(), d.Month() == m.Month(), k == now.Format("2006-01-02"), by[k]})
+		cells = append(cells, cell{k, d.Day(), d.Month() == m.Month(), k == now.Format("2006-01-02"), k < now.Format("2006-01-02"), by[k]})
 	}
 	ext, err := s.App.Lib.Extensions(r.Context(), now.AddDate(0, 0, -45).Format("2006-01-02"), 8)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	s.render(w, r, "calendar", s.page(r, "Due dates", "calendar", map[string]any{"Month": m.Format("January 2006"), "Prev": m.AddDate(0, -1, 0).Format("2006-01"), "Next": m.AddDate(0, 1, 0).Format("2006-01"), "Cells": cells, "Due": due, "M": m.Format("2006-01"), "Extensions": ext, "CanEdit": userOf(r).CanEdit()}))
+	// Dates that have passed fold away, so the list starts at what is next.
+	var past []library.DueDate
+	if m.Format("2006-01") == now.Format("2006-01") {
+		n := sort.Search(len(due), func(i int) bool { return due[i].On >= now.Format("2006-01-02") })
+		past, due = due[:n], due[n:]
+	}
+	s.render(w, r, "calendar", s.page(r, "Due dates", "calendar", map[string]any{"Month": m.Format("January 2006"), "Prev": m.AddDate(0, -1, 0), "Next": m.AddDate(0, 1, 0), "This": m.Format("2006-01") == now.Format("2006-01"), "Cells": cells, "Due": due, "Past": past, "M": m.Format("2006-01"), "Extensions": ext, "CanEdit": userOf(r).CanEdit()}))
 }
 
 func (s *Server) saveDue(w http.ResponseWriter, r *http.Request) {
@@ -768,7 +820,16 @@ func (s *Server) extendDue(w http.ResponseWriter, r *http.Request) {
 		s.done(w, r, backTo(r, "/calendar"), "", errors.New("a date is needed"))
 		return
 	}
-	err := s.App.Lib.ExtendDue(r.Context(), pathID(r, "id"), on, r.FormValue("doc"))
+	doc := strings.TrimSpace(r.FormValue("doc"))
+	if doc != "" {
+		id, err := s.docRef(r.Context(), doc)
+		if err != nil {
+			s.done(w, r, backTo(r, "/calendar"), "", err)
+			return
+		}
+		doc = strconv.FormatInt(id, 10)
+	}
+	err := s.App.Lib.ExtendDue(r.Context(), pathID(r, "id"), on, doc)
 	s.audit(r, "due date moved", r.PathValue("id")+" to "+on)
 	s.done(w, r, "/calendar?m="+on[:7], "Date moved.", err)
 }
@@ -802,11 +863,7 @@ func (s *Server) hsn(w http.ResponseWriter, r *http.Request) {
 	}
 	var total int
 	s.App.DB.Read().QueryRowContext(r.Context(), `SELECT count(*) FROM hsn_codes`).Scan(&total)
-	p := s.page(r, "HSN and SAC", "hsn", map[string]any{"Q": q, "Type": typ, "Rows": rows, "Parents": parents, "Rates": rates, "Total": total})
-	if r.Header.Get("HX-Target") == "hsn-results" {
-		s.part(w, r, "hsn-results", p)
-		return
-	}
+	p := s.page(r, "HSN and SAC", "hsn", map[string]any{"Q": q, "Type": typ, "Rows": rows, "Parents": parents, "Rates": rates, "Rate": oneRate(q, rates), "Total": total})
 	s.render(w, r, "hsn", p)
 }
 
@@ -970,9 +1027,9 @@ func (s *Server) saveDoc(w http.ResponseWriter, r *http.Request) {
 	case "reparse":
 		s.done(w, r, back, "Queued for reading.", s.App.Lib.Reparse(ctx, d.ID, true))
 	case "merge":
-		into, err := strconv.ParseInt(strings.TrimPrefix(strings.TrimSpace(r.FormValue("into")), "d"), 10, 64)
+		into, err := s.docRef(ctx, r.FormValue("into"))
 		if err != nil {
-			s.done(w, r, back, "", errors.New("give the number of the document to keep"))
+			s.done(w, r, back, "", err)
 			return
 		}
 		if err := s.App.Lib.Merge(ctx, d.ID, into); err != nil {
@@ -982,7 +1039,7 @@ func (s *Server) saveDoc(w http.ResponseWriter, r *http.Request) {
 		s.audit(r, "documents merged", fmt.Sprintf("%d into %d", d.ID, into))
 		s.done(w, r, fmt.Sprintf("/d/%d", into), "Merged.", nil)
 	case "relate", "unrelate":
-		other, err := strconv.ParseInt(strings.TrimPrefix(strings.TrimSpace(r.FormValue("other")), "d"), 10, 64)
+		other, err := s.docRef(ctx, r.FormValue("other"))
 		if err == nil {
 			err = s.App.Lib.SetRelation(ctx, d.ID, other, r.FormValue("kind"), r.FormValue("action") == "relate")
 		}
@@ -1011,9 +1068,8 @@ func (s *Server) saveDoc(w http.ResponseWriter, r *http.Request) {
 func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/manifest+json")
 	n := s.App.Settings.Get("site.name")
-	s.json(w, 200, map[string]any{"name": n, "short_name": n, "start_url": "/", "display": "standalone", "background_color": "#ffffff", "theme_color": "#ffffff",
+	s.json(w, 200, map[string]any{"name": n, "short_name": n, "start_url": "/", "display": "standalone", "background_color": "#1b2647", "theme_color": "#121a33",
 		"icons": []map[string]string{{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"}}})
 }
 
-var _ = os.ErrNotExist
 var _ = auth.Roles

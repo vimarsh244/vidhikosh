@@ -138,6 +138,15 @@ func (s *Server) funcs() template.FuncMap {
 		"dayname": func(d string) string { return dayName(d, time.Now().In(s.App.Settings.Location())) },
 		"daydate": func(d string) string { return dayDate(d, time.Now().In(s.App.Settings.Location())) },
 		"ago":     ago,
+		"short":   func(d string) string { return shortDate(d, time.Now().In(s.App.Settings.Location())) },
+		"when":    func(d string) moment { return whenIs(d, time.Now().In(s.App.Settings.Location())) },
+		"paper":   paperOf,
+		"size":    sizeOf,
+		"first":   first,
+		"browser": browserOf, "plainErr": plainErr, "inFours": inFours, "showSections": showSections, "docState": docState, "jobName": jobName, "noticeForm": noticeForm,
+		"section": func(g string) string {
+			return map[string]string{"fetch": "Fetching", "inbox": "Receiving", "alerts": "Sending"}[g]
+		},
 		"time": func(t time.Time) string {
 			if t.IsZero() {
 				return "never"
@@ -162,7 +171,8 @@ func (s *Server) funcs() template.FuncMap {
 			b, _ := json.Marshal(v)
 			return template.JS(b)
 		},
-		"qs": func(v url.Values, kv ...string) string {
+		// Already encoded, so the template must not escape it a second time.
+		"qs": func(v url.Values, kv ...string) template.URL {
 			c := url.Values{}
 			for k, x := range v {
 				c[k] = x
@@ -174,7 +184,7 @@ func (s *Server) funcs() template.FuncMap {
 					c.Set(kv[i], kv[i+1])
 				}
 			}
-			return c.Encode()
+			return template.URL(c.Encode())
 		},
 		"plural": func(n any, one, many string) string {
 			if fmt.Sprint(n) == "1" {
@@ -283,7 +293,10 @@ func ago(t time.Time) string {
 	case d < time.Hour:
 		x = fmt.Sprintf("%d min", int(d.Minutes()))
 	case d < 48*time.Hour:
-		x = fmt.Sprintf("%d h", int(d.Hours()))
+		x = "1 hour"
+		if n := int(d.Hours()); n > 1 {
+			x = fmt.Sprintf("%d hours", n)
+		}
 	default:
 		x = fmt.Sprintf("%d days", int(d.Hours()/24))
 	}
@@ -391,7 +404,7 @@ func (s *Server) page(r *http.Request, title, nav string, data any) Page {
 	return p
 }
 
-// render writes a page, or only its main part for htmx requests that ask.
+// render writes a page.
 func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, p Page) {
 	s.renderStatus(w, r, 200, name, p)
 }
@@ -404,7 +417,8 @@ func (s *Server) renderStatus(w http.ResponseWriter, r *http.Request, status int
 	}
 	if c, err := r.Cookie("vk_flash"); err == nil {
 		http.SetCookie(w, &http.Cookie{Name: "vk_flash", Path: "/", MaxAge: -1})
-		if v, err := url.QueryUnescape(c.Value); err == nil {
+		// A page that answers a form directly says what it has to itself.
+		if v, err := url.QueryUnescape(c.Value); err == nil && r.Method != http.MethodPost {
 			if e, ok := strings.CutPrefix(v, "!"); ok {
 				p.FlashErr = e
 			} else {
@@ -472,7 +486,7 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, context.Canceled):
 		return
 	case errors.Is(err, library.ErrNotFound):
-		status, title, text = 404, "Not found", "There is no such page."
+		status, title, text = 404, "There is no such sheet", "It may have been removed, or the address has a mistake in it."
 	case errors.Is(err, db.ErrReadOnly), errors.Is(err, db.ErrNotOpen):
 		status, title, text = 503, "One moment", "The app is being updated. Try again in a few seconds."
 		w.Header().Set("Retry-After", "5")
@@ -638,10 +652,6 @@ func (s *Server) admin(f http.HandlerFunc) http.HandlerFunc {
 func (s *Server) needLogin(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/api/") || r.Method != "GET" {
 		http.Error(w, "sign in first", http.StatusUnauthorized)
-		return
-	}
-	if r.Header.Get("HX-Request") != "" {
-		w.Header().Set("HX-Redirect", "/login")
 		return
 	}
 	http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)

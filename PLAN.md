@@ -30,7 +30,7 @@ A self-hosted, open-source library of Indian tax and regulatory documents. It fe
 | Server OCR | Tesseract, `eng` + `hin` | Tested on a real DGFT scan: English near perfect |
 | Browser OCR | tesseract.js first; PaddleOCR (ONNX) as a later swap | WASM, self-hosted, no CDN |
 | PDF viewer | PDF.js, vendored | Page jump, text selection, highlights |
-| UI | Go templates + htmx + small JS modules, hand-written CSS | Fast, no npm |
+| UI | Go templates + a little plain JavaScript, hand-written CSS | Fast, no npm |
 | Login | Mailcow OAuth2, Microsoft, Google, any OIDC issuer; set up in admin | Invite-only by default |
 | MCP | Official Go SDK (`modelcontextprotocol/go-sdk`) | Streamable HTTP |
 
@@ -101,7 +101,6 @@ A self-hosted, open-source library of Indian tax and regulatory documents. It fe
 **Storage layout**
 - `originals/<sha256>.<ext>`: untouched, written once
 - `text/<sha256>/base.json.gz`: the text of the file; `text/<sha256>/<page>.json.gz`: pages read again by OCR, with word boxes
-- `thumbs/<sha256>/<page>.webp`
 - `db/app/<generation>/`: Litestream replica of `app.db`. Each new writer starts a generation, so two can never write to one path
 - `db/search/<version>.zst`: index snapshots
 - `db/lease.json`, `db/marker.json`: writer lease, bucket identity
@@ -237,12 +236,14 @@ The file was 380 MB, about 3.8 GB per million pages if it scales evenly. The tex
 
 ## 8. UI
 
-Calm, dense, fast. Light by default, with dark and OLED themes, good on phones, keyboard first. Neutral surfaces, hairlines, one accent; Source Sans for the app and Source Serif for headings and the text of the law, both self-hosted.
+**Sheets.** Every page is a sheet of coloured paper on a desk. A link opens its page as the next sheet to the right, and the ones before it stay beside it, with their names down their edges, so the way back is always in view. On a phone the sheets are swiped. The colour says what a thing is: yellow a notification, pink a circular, green a judgment, cream the law, lilac a subject, blue the due dates, manila a client's notice, grey the admin. There is no top bar and there are no cards; a narrow bar at the edge has Search, Due dates, Saved and the Index. Light by default, with dark and OLED themes, good on phones, keyboard first (`/` to search, Esc to close the last sheet, arrows to move between them). Martel for headings and the text of the law, Mukta for the rest; both have Latin and Devanagari and are self-hosted.
 
-- **Home:** today's documents by law, "what changed this week", due dates ahead, saved-search hits.
-- **Search:** results with filters at the side, preview pane, `j/k` movement.
-- **Document:** PDF beside clean text; facts at top; "amends / amended by / cited by"; official link, hash, download; copy citation; notes and highlights.
-- **Law:** Act → section → every notification, circular, ruling and judgment touching it.
+Every page is also a full page of its own: addresses can be shared, a reload brings the sheets back, and reading and searching work without JavaScript.
+
+- **Today:** search first, then the next due dates, what came in by day, and what was being read. Long daily cause lists are folded.
+- **Search:** the filters are a sentence, such as "In GST, circulars, from 2026, newest first".
+- **Document:** the original, its clean text, or both. A stamp at the top says when a later document replaces it, with a link to see what changed. Notes, connected documents and the details follow below.
+- **Law:** a sheet for each subject; Act → section → every notification, circular, ruling and judgment touching it.
 - **Compare:** two versions of a rule side by side.
 - **Calendar:** due dates with extensions linked to the notification that granted them.
 - **HSN / SAC lookup.**

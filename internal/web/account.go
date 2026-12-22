@@ -498,6 +498,10 @@ func (s *Server) bookmark(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	if r.Header.Get("X-Part") == "" {
+		http.Redirect(w, r, d.URL(), http.StatusSeeOther)
+		return
+	}
 	s.part(w, r, "bookmark", map[string]any{"ID": d.ID, "On": on})
 }
 
@@ -557,7 +561,13 @@ func (s *Server) addNote(w http.ResponseWriter, r *http.Request) {
 	s.notesPart(w, r, d)
 }
 
+// notesPart answers the page's script with the notes alone, and a plain form
+// with the document.
 func (s *Server) notesPart(w http.ResponseWriter, r *http.Request, d library.Document) {
+	if r.Header.Get("X-Part") == "" {
+		http.Redirect(w, r, d.URL(), http.StatusSeeOther)
+		return
+	}
 	ns, err := s.notes(r.Context(), userOf(r).ID, d.ID)
 	if err != nil {
 		s.fail(w, r, err)
