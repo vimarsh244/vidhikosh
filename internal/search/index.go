@@ -22,6 +22,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 	_ "modernc.org/sqlite" // driver
 
+	"github.com/vimarsh244/vidhikosh/internal/disk"
 	"github.com/vimarsh244/vidhikosh/internal/library"
 	"github.com/vimarsh244/vidhikosh/internal/storage"
 )
@@ -83,6 +84,7 @@ type Index struct {
 	changed map[int64]fact
 	// gen counts committed changes, so what is kept is never out of date.
 	gen   atomic.Int64
+	pin   *disk.Pin
 	kept  kept // answers
 	scans kept // sized by their rows, at 16 bytes each
 }
@@ -95,7 +97,7 @@ func New(dir string, lib *library.Library, store storage.Store, log *slog.Logger
 }
 
 func open(path string, ro bool) (*sql.DB, error) {
-	q := "?_pragma=busy_timeout(10000)&_pragma=cache_size(-64000)&_pragma=mmap_size(1073741824)&_pragma=temp_store(MEMORY)"
+	q := "?_pragma=busy_timeout(10000)&_pragma=cache_size(-64000)&_pragma=mmap_size(2147418112)&_pragma=temp_store(MEMORY)"
 	if ro {
 		q += "&_pragma=query_only(1)"
 	} else {
@@ -121,12 +123,54 @@ func (x *Index) Open(ctx context.Context) error {
 		return err
 	}
 	p := filepath.Join(x.Dir, "search.db")
+	if x.Store != nil {
+		// Without a clean stop the index may be ahead of a database that came
+		// from the bucket, and it is never flushed, so after a power cut it may
+		// be damaged. The snapshot is neither.
+		b, _ := os.ReadFile(x.note())
+		if was := string(b); was == "" || was != disk.Boot() {
+			removeIndex(p)
+		}
+		os.Remove(x.note())
+	}
 	if _, err := os.Stat(p); err != nil && x.Store != nil {
 		if err := x.download(ctx, p); err != nil && !errors.Is(err, storage.ErrNotFound) {
 			x.Log.Warn("cannot use the search snapshot; the index will be rebuilt", "err", err)
 		}
 	}
 	return x.use(p)
+}
+
+func (x *Index) note() string { return filepath.Join(x.Dir, "kept") }
+
+// Keep says that the closed index matches the database as it was last synced,
+// so the next start may use it.
+func (x *Index) Keep() {
+	if err := os.WriteFile(x.note(), []byte(disk.Boot()), 0o640); err != nil {
+		x.Log.Warn("the search index will be downloaded again at the next start", "err", err)
+	}
+}
+
+func removeIndex(p string) {
+	for _, s := range []string{"", "-wal", "-shm"} {
+		os.Remove(p + s)
+	}
+}
+
+// inMemory keeps the index in memory until ctx ends. A word nobody has looked
+// for lately would otherwise wait for the disk, for seconds if it is busy.
+func (x *Index) inMemory(ctx context.Context) {
+	x.mu.RLock()
+	p := x.path
+	x.mu.RUnlock()
+	pin, err := disk.NewPin(p)
+	if err != nil {
+		return
+	}
+	x.mu.Lock()
+	x.pin = pin // closed with the index
+	x.mu.Unlock()
+	pin.Hold(ctx, x.Log, "search index")
 }
 
 func (x *Index) use(p string) error {
@@ -143,9 +187,7 @@ func (x *Index) use(p string) error {
 			w.Close()
 		}
 		x.Log.Warn("search index is from another version or damaged; rebuilding", "err", err)
-		for _, s := range []string{"", "-wal", "-shm"} {
-			os.Remove(p + s)
-		}
+		removeIndex(p)
 		if w, err = open(p, false); err != nil {
 			return err
 		}
@@ -191,14 +233,28 @@ func (x *Index) Close() {
 		x.r.Close()
 		x.w.Close()
 		x.r, x.w = nil, nil
+		if x.pin != nil {
+			x.pin.Close()
+			x.pin = nil
+		}
 	}
 }
 
+// rd returns the index to read. Before it is open every read fails.
 func (x *Index) rd() *sql.DB {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
+	if x.r == nil {
+		return notOpen
+	}
 	return x.r
 }
+
+var notOpen = func() *sql.DB {
+	d, _ := sql.Open("sqlite", ":memory:")
+	d.Close()
+	return d
+}()
 
 func (x *Index) write(ctx context.Context, fn func(*sql.Tx) error) error {
 	x.wmu.Lock()
@@ -236,6 +292,9 @@ func (x *Index) Wake() {
 
 // Run follows the catalogue's change log until ctx ends.
 func (x *Index) Run(ctx context.Context) {
+	done := make(chan struct{})
+	go func() { defer close(done); x.inMemory(ctx) }()
+	defer func() { <-done }()
 	t := time.NewTicker(10 * time.Second)
 	defer t.Stop()
 	for {
@@ -707,7 +766,7 @@ type Status struct {
 func (x *Index) Status(ctx context.Context) Status {
 	var s Status
 	r := x.rd()
-	if r == nil {
+	if r == notOpen {
 		return s
 	}
 	r.QueryRowContext(ctx, `SELECT count(*) FROM docs`).Scan(&s.Docs)

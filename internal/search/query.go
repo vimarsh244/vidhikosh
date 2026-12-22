@@ -346,7 +346,7 @@ func (x *Index) Search(ctx context.Context, q Query, syn map[string][]string) (R
 	start := time.Now()
 	res := Result{Query: q, Facets: map[string][]Facet{}}
 	r := x.rd()
-	if r == nil {
+	if r == notOpen {
 		return res, errors.New("the search index is not ready yet")
 	}
 	if q.PerPage == 0 {
@@ -428,6 +428,7 @@ type answer struct {
 	hybrid  bool
 	ranked  []rankedDoc
 	pages   map[int64]int64 // document -> its best page's row
+	late    bool            // the last minute's changes may be missing
 	total   int
 	facets  map[string][]Facet
 }
@@ -444,31 +445,49 @@ type kept struct {
 }
 
 type keptItem struct {
-	v    any
-	size int
+	v     any
+	size  int
+	gen   int64
+	until time.Time // may be used until then, whatever changes
 }
 
+// get finds what was kept for key, if nothing changed since.
 func (k *kept) get(gen int64, key string) (any, bool) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if k.gen != gen {
-		return nil, false
-	}
 	i, ok := k.m[key]
-	return i.v, ok
+	return i.v, ok && i.gen == gen
 }
 
-func (k *kept) put(gen int64, key string, v any, size int) {
+// late finds what may still be used although something changed.
+func (k *kept) late(key string) (any, bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	i, ok := k.m[key]
+	return i.v, ok && time.Now().Before(i.until)
+}
+
+func (k *kept) put(gen int64, key string, v any, size int, keep time.Duration) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if gen < k.gen || size > k.most {
 		return
 	}
-	if gen > k.gen || k.m == nil {
-		k.gen, k.used, k.m = gen, 0, map[string]keptItem{}
+	now := time.Now()
+	if k.m == nil {
+		k.m = map[string]keptItem{}
+	}
+	if gen > k.gen {
+		k.gen = gen
+		for old, i := range k.m {
+			if !now.Before(i.until) {
+				k.used -= i.size
+				delete(k.m, old)
+			}
+		}
 	}
 	k.used += size - k.m[key].size
-	k.m[key] = keptItem{v, size}
+	k.m[key] = keptItem{v, size, gen, now.Add(keep)}
 	for old, i := range k.m {
 		if k.used <= k.most {
 			break
@@ -492,8 +511,8 @@ func (x *Index) answer(ctx context.Context, q Query, syn map[string][]string) (a
 	}
 	a, err := x.find(ctx, q, syn, embed)
 	// Alerts ask about a moving time, so theirs are never asked for again.
-	if err == nil && ctx.Err() == nil && q.Since == 0 {
-		x.kept.put(gen, key, a, 1)
+	if err == nil && ctx.Err() == nil && q.Since == 0 && !a.late {
+		x.kept.put(gen, key, a, 1, 0)
 	}
 	return a, err
 }
@@ -550,7 +569,8 @@ func (x *Index) look(ctx context.Context, q Query, m, tags string) (answer, erro
 	dated := m == "" || q.Sort != ""
 	if m != "" {
 		// In date order, ranks only pick the page to show.
-		if found, err = x.scan(ctx, m, tags, !dated || !q.Brief); err != nil {
+		// An alert asks about each time once, so it must see everything.
+		if found, a.late, err = x.scan(ctx, m, tags, !dated || !q.Brief, q.Since == 0); err != nil {
 			return a, err
 		}
 	}
@@ -999,7 +1019,7 @@ func (x *Index) Suggest(ctx context.Context, text string) ([]Suggestion, error) 
 	out, err := x.suggest(ctx, text)
 	// Cut short, as when the person types on, it is not an answer to keep.
 	if err == nil && ctx.Err() == nil {
-		x.kept.put(gen, "suggest "+text, out, 1)
+		x.kept.put(gen, "suggest "+text, out, 1, 0)
 	}
 	return out, err
 }

@@ -103,7 +103,7 @@ func TestBench(t *testing.T) {
 			x.gen.Add(1) // nothing kept
 			s := time.Now()
 			m := q.match(nil, false)
-			found, err := x.scan(ctx, m, q.Filters.tagExpr(), true)
+			found, _, err := x.scan(ctx, m, q.Filters.tagExpr(), true, false)
 			if err != nil {
 				t.Fatal(qs, err)
 			}
