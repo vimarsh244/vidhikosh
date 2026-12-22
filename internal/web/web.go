@@ -369,7 +369,7 @@ type Page struct {
 	Query    string
 	Flash    string
 	FlashErr string
-	ReadOnly bool
+	ReadOnly string // why nothing can be changed just now
 	Public   bool
 	Notices  bool
 	Theme    string
@@ -390,7 +390,7 @@ func userOf(r *http.Request) *auth.User {
 
 func (s *Server) page(r *http.Request, title, nav string, data any) Page {
 	p := Page{Title: title, Site: s.App.Settings.Get("site.name"), User: userOf(r), Path: r.URL.Path, Nav: nav, Data: data, R: r, Base: s.App.Cfg.BaseURL,
-		ReadOnly: !s.App.DB.Writable(), Public: s.App.Settings.Bool("site.public"), Notices: s.noticesOn(), Version: s.App.Version, Theme: "light"}
+		ReadOnly: s.readOnly(userOf(r)), Public: s.App.Settings.Bool("site.public"), Notices: s.noticesOn(), Version: s.App.Version, Theme: "light"}
 	if c, err := r.Cookie("vk_theme"); err == nil {
 		switch c.Value {
 		case "dark", "oled", "system":
@@ -488,7 +488,7 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, library.ErrNotFound):
 		status, title, text = 404, "There is no such sheet", "It may have been removed, or the address has a mistake in it."
 	case errors.Is(err, db.ErrReadOnly), errors.Is(err, db.ErrNotOpen):
-		status, title, text = 503, "One moment", "The app is being updated. Try again in a few seconds."
+		status, title, text = 503, "One moment", "That cannot be done just now. Try again in a little while."
 		w.Header().Set("Retry-After", "5")
 	default:
 		s.Log.Error("request failed", "path", r.URL.Path, "err", err)

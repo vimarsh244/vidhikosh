@@ -705,7 +705,7 @@ func (s *Server) compare(w http.ResponseWriter, r *http.Request) {
 			data["SideA"], data["SideB"], data["Rows"], data["Same"], data["Changed"], data["Deltas"], data["Only"] = la, lb, d.Rows, same, len(d.Rows)-same, deltas, same > 12 && same < len(d.Rows)
 		}
 	}
-	s.render(w, r, "compare", s.page(r, "Compare", "laws", data))
+	s.render(w, r, "compare", s.page(r, "Compare", "compare", data))
 }
 
 // compareSide is one of the two things being compared.
