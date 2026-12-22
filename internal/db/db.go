@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/url"
 	"sort"
 	"strings"
@@ -32,6 +33,7 @@ var ErrNotOpen = errors.New("database is not open yet")
 type handles struct {
 	path        string
 	read, write *sql.DB
+	unpin       func()
 }
 
 func (h *handles) close() {
@@ -42,10 +44,17 @@ func (h *handles) close() {
 	if h.write != nil {
 		h.write.Close()
 	}
+	if h.unpin != nil {
+		h.unpin() // last: closing any copy of the file drops SQLite's locks
+	}
 }
 
 // DB is the application database.
 type DB struct {
+	// Pin, if set before the first Use, keeps the file in memory and says so
+	// here. A file in a memory file system can be swapped out to a slow disk.
+	Pin *slog.Logger
+
 	mu       sync.RWMutex
 	h        *handles
 	writable atomic.Bool
@@ -70,7 +79,7 @@ func dsn(path string, readonly bool) string {
 	q.Add("_pragma", "synchronous(NORMAL)")
 	q.Add("_pragma", "temp_store(MEMORY)")
 	q.Add("_pragma", "cache_size(-32000)")
-	q.Add("_pragma", "mmap_size(268435456)")
+	q.Add("_pragma", "mmap_size(2147418112)") // the most SQLite takes
 	if readonly {
 		q.Add("_pragma", "query_only(1)")
 	} else {
@@ -113,6 +122,9 @@ func (d *DB) Use(path string, writable, replicated bool) error {
 	if err := r.Ping(); err != nil {
 		h.close()
 		return fmt.Errorf("open %s: %w", path, err)
+	}
+	if d.Pin != nil {
+		h.pin(d.Pin)
 	}
 	d.mu.Lock()
 	old := d.h
@@ -233,6 +245,25 @@ func (d *DB) UrgentSince() time.Time {
 
 // ClearUrgent is called just before a sync starts.
 func (d *DB) ClearUrgent() { d.urgent.Store(0) }
+
+// Fold moves the write-ahead log into the file, so that the file alone is whole.
+// Nothing else may have it open, and nothing may write it afterwards.
+func (d *DB) Fold(ctx context.Context) error {
+	d.mu.RLock()
+	h := d.h
+	d.mu.RUnlock()
+	if h == nil || h.write == nil {
+		return ErrNotOpen
+	}
+	var busy, a, b int
+	if err := h.write.QueryRowContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &a, &b); err != nil {
+		return err
+	}
+	if busy != 0 {
+		return errors.New("the database is in use")
+	}
+	return nil
+}
 
 // Close closes the current file.
 func (d *DB) Close() {

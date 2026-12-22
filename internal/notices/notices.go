@@ -60,11 +60,15 @@ func StoreConfig(c config.S3) config.S3 {
 // New builds the register without opening it.
 func New(cfg config.Config, log *slog.Logger, sync func() replica.SyncSettings, fatal func(error), onWriter func(context.Context)) (*Service, error) {
 	s := &Service{DB: db.NewWith(schema), Log: log, box: secret.New(cfg.SecretKey, "notices"), dir: filepath.Join(cfg.CacheDir, Prefix)}
-	o := replica.Options{DB: s.DB, Dir: filepath.Join(s.dir, "db"), Log: log, Settings: sync, Fatal: fatal, OnWriter: onWriter, OnOpen: func() {}}
+	o := replica.Options{DB: s.DB, Dir: filepath.Join(cfg.LiveDir(), Prefix, "db"), Log: log, Settings: sync, Fatal: fatal, OnWriter: onWriter, OnOpen: func() {}}
 	if cfg.StorageDriver == "s3" {
 		c := StoreConfig(cfg.S3)
 		st := storage.NewS3(c)
 		s.Store, o.Store, o.Client = st, st, replica.S3Client(c)
+		if cfg.DBDir != "" {
+			s.DB.Pin = log
+			o.Saved = filepath.Join(s.dir, "saved")
+		}
 	} else {
 		l, err := storage.NewLocal(filepath.Join(s.dir, "store"))
 		if err != nil {

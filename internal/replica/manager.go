@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,8 +32,12 @@ import (
 
 	"github.com/vimarsh244/vidhikosh/internal/config"
 	"github.com/vimarsh244/vidhikosh/internal/db"
+	"github.com/vimarsh244/vidhikosh/internal/disk"
 	"github.com/vimarsh244/vidhikosh/internal/storage"
 )
+
+// tidyAfter lets requests still reading the last copy finish first.
+var tidyAfter = 30 * time.Second
 
 // Role is what this container may do with the database.
 type Role string
@@ -56,6 +61,9 @@ type Options struct {
 	DB    *db.DB
 	Dir   string
 	Store storage.Store // nil: no bucket, local disk is the durable copy
+	// Saved is a folder on disk for a copy made at a clean stop, for when Dir is
+	// in memory. Starting from it saves reading everything from the bucket.
+	Saved string
 	// Client opens a Litestream client for a key prefix in the bucket.
 	Client   func(prefix string) litestream.ReplicaClient
 	TTL      time.Duration
@@ -91,12 +99,14 @@ type Status struct {
 
 // Manager owns the database life cycle.
 type Manager struct {
-	o      Options
-	lease  *leaser
-	marker Marker
-	lock   *os.File
+	o     Options
+	lease *leaser
+	lock  *os.File
 
 	mu        sync.Mutex
+	marker    Marker  // what the open file was restored from, or replicates to
+	owed      *Marker // to be written once this generation is whole in the bucket
+	copyAt    string  // how far the bucket was when the follower's copy was made
 	st        Status
 	syncStart time.Time
 	ls        *litestream.Store
@@ -204,7 +214,7 @@ func (m *Manager) Start(ctx context.Context) error {
 	}
 	m.set(func(s *Status) { s.Conditional = cond })
 	m.lease = &leaser{store: m.o.Store, owner: m.st.Owner, ttl: m.o.TTL, conditional: cond}
-	m.cleanLocal("")
+	remove(m.unused(""))
 	l, err := m.lease.acquire(ctx)
 	switch {
 	case err == nil:
@@ -305,6 +315,7 @@ type localState struct {
 	MarkerID   string `json:"marker_id"`
 	Generation int64  `json:"generation"`
 	File       string `json:"file"`
+	Boot       string `json:"boot,omitempty"`
 }
 
 func (m *Manager) statePath() string { return filepath.Join(m.o.Dir, "state.json") }
@@ -336,30 +347,61 @@ func (m *Manager) restore(ctx context.Context, gen int64, out string) error {
 	return litestream.NewReplicaWithClient(nil, c).Restore(ctx, opt)
 }
 
+// position says how far a generation's replica has got, so two moments can be
+// compared. It is "" if that is not known.
+func (m *Manager) position(ctx context.Context, gen int64) (string, error) {
+	c := m.o.Client(genPrefix(gen))
+	if err := c.Init(ctx); err != nil {
+		return "", err
+	}
+	r := litestream.NewReplicaWithClient(nil, c)
+	var most [litestream.SnapshotLevel + 1]uint64
+	var errs [len(most)]error
+	var wg sync.WaitGroup
+	for l := range most {
+		wg.Go(func() {
+			i, err := r.MaxLTXFileInfo(ctx, l)
+			most[l], errs[l] = uint64(i.MaxTXID), err
+		})
+	}
+	wg.Wait()
+	if err := errors.Join(errs[:]...); err != nil {
+		return "", err
+	}
+	if n := slices.Max(most[:]); n > 0 {
+		return fmt.Sprintf("%d:%d", gen, n), nil
+	}
+	return "", nil
+}
+
 func (m *Manager) newLocalFile() string {
 	b := make([]byte, 4)
 	rand.Read(b)
 	return filepath.Join(m.o.Dir, "app-"+hex.EncodeToString(b)+".db")
 }
 
-// cleanLocal removes local database files other than keep and the one named
-// in the state file.
-func (m *Manager) cleanLocal(keep string) {
-	st := m.readState()
+// unused lists local database files other than keep, the one that is open, and
+// the one named in the state file.
+func (m *Manager) unused(keep string) (out []string) {
+	in := []string{filepath.Base(keep), filepath.Base(m.o.DB.Path()), m.readState().File}
 	ents, _ := os.ReadDir(m.o.Dir)
+next:
 	for _, e := range ents {
-		n := e.Name()
-		if !strings.HasPrefix(n, "app-") && !strings.HasPrefix(n, ".app-") {
+		if !strings.HasPrefix(e.Name(), "app-") && !strings.HasPrefix(e.Name(), ".app-") {
 			continue
 		}
-		p := filepath.Join(m.o.Dir, n)
-		if (keep != "" && strings.Contains(n, strings.TrimSuffix(filepath.Base(keep), ".db"))) ||
-			(st.File != "" && strings.Contains(n, strings.TrimSuffix(st.File, ".db"))) {
-			continue
+		for _, k := range in {
+			if strings.HasSuffix(k, ".db") && strings.Contains(e.Name(), strings.TrimSuffix(k, ".db")) {
+				continue next
+			}
 		}
-		if cur := m.o.DB.Path(); cur != "" && strings.Contains(n, strings.TrimSuffix(filepath.Base(cur), ".db")) {
-			continue
-		}
+		out = append(out, filepath.Join(m.o.Dir, e.Name()))
+	}
+	return out
+}
+
+func remove(ps []string) {
+	for _, p := range ps {
 		os.RemoveAll(p)
 	}
 }
@@ -376,23 +418,29 @@ func (m *Manager) follow(ctx context.Context) error {
 		return nil
 	}
 	p := m.newLocalFile()
+	at, _ := m.position(ctx, mk.Generation)
 	if err := m.restore(ctx, mk.Generation, p); err != nil {
 		return fmt.Errorf("restore a read-only copy: %w", err)
 	}
 	if err := m.o.DB.Use(p, false, false); err != nil {
 		return err
 	}
-	m.marker = mk
+	m.mu.Lock()
+	m.marker, m.copyAt = mk, at
+	m.mu.Unlock()
 	if m.o.OnOpen != nil {
 		m.o.OnOpen()
 	}
-	time.AfterFunc(30*time.Second, func() { m.cleanLocal(p) })
+	// What is unused is decided now. A restore that starts in the meantime, to
+	// take over, has files here that must be left alone.
+	old := m.unused(p)
+	time.AfterFunc(tidyAfter, func() { remove(old) })
 	return nil
 }
 
 // promote runs with the lease held: restore, migrate, replicate, then write.
 func (m *Manager) promote(ctx, run context.Context) error {
-	gen, mine := m.lease.current.Generation, m.lease.current
+	gen, mine := m.lease.held().Generation, m.lease.held()
 	m.set(func(s *Status) { s.Holder = mine })
 	// Keep the lease alive while restoring a large file.
 	keepCtx, stopKeep := context.WithCancel(ctx)
@@ -423,10 +471,9 @@ func (m *Manager) promote(ctx, run context.Context) error {
 		m.o.DB.SetWritable(false)
 		return err
 	}
-	m.set(func(s *Status) { s.Generation, s.Holder = gen, m.lease.current })
+	m.set(func(s *Status) { s.Generation, s.Holder = gen, m.lease.held() })
 	m.becameWriter(run)
 	m.o.Log.Info("this instance is the writer", "generation", gen)
-	go m.prune(context.WithoutCancel(ctx))
 	return nil
 }
 
@@ -444,6 +491,13 @@ func (m *Manager) open(ctx context.Context, gen int64) error {
 		// is at least as new as the replica.
 		p = local
 		m.o.Log.Info("using the local database from before the restart", "generation", st.Generation)
+	case exists && m.useSaved(mk, &p):
+		m.o.Log.Info("using the copy saved at the last stop", "generation", mk.Generation)
+	case exists && m.copyIsCurrent(ctx, mk):
+		// Nothing was written since the follower made its copy, and it has only
+		// ever read it.
+		p = m.o.DB.Path()
+		m.o.Log.Info("the read-only copy is up to date; writing to it", "generation", mk.Generation)
 	case exists:
 		p = m.newLocalFile()
 		t := time.Now()
@@ -469,24 +523,119 @@ func (m *Manager) open(ctx context.Context, gen int64) error {
 	if err := m.openLitestream(ctx, p, gen); err != nil {
 		return fmt.Errorf("start replication: %w", err)
 	}
+	m.mu.Lock()
+	m.synced, m.dirtyAt = m.o.DB.Changes(), time.Now()
+	if exists {
+		m.marker = mk
+	}
+	mk.Generation = gen
+	m.owed = &mk
+	m.mu.Unlock()
+	if exists {
+		// Writing starts at once. The first sync copies the whole database, which
+		// can take a minute, and until it is done the marker still names the
+		// generation this one came from, which is whole.
+		remove(m.unused(p))
+		return nil
+	}
 	if err := m.Sync(ctx); err != nil {
 		return fmt.Errorf("first sync of the new generation: %w", err)
 	}
-	mk.Generation, mk.Updated = gen, time.Now().UTC()
-	// The lease is checked once more so a slow takeover cannot move the marker.
-	if err := m.lease.renew(ctx); err != nil {
+	remove(m.unused(p))
+	return nil
+}
+
+// saveMost bounds how long a stop is held up to save time at the next start.
+const saveMost = 15 * time.Second
+
+// save keeps a copy of the database on disk. It is made after the last sync,
+// when nothing can write any more, so it is what the bucket holds.
+func (m *Manager) save(ctx context.Context) error {
+	m.mu.Lock()
+	mk := m.marker
+	m.mu.Unlock()
+	if err := os.MkdirAll(m.o.Saved, 0o750); err != nil {
+		return err
+	}
+	note := filepath.Join(m.o.Saved, "state.json")
+	os.Remove(note)
+	if err := m.o.DB.Fold(ctx); err != nil {
+		return err
+	}
+	if err := disk.Copy(filepath.Join(m.o.Saved, "app.db"), m.o.DB.Path(), saveMost); err != nil {
+		return err
+	}
+	b, _ := json.Marshal(localState{MarkerID: mk.ID, Generation: mk.Generation, File: "app.db", Boot: disk.Boot()})
+	return os.WriteFile(note, b, 0o640)
+}
+
+// useSaved copies the saved database to p if it is what the marker names. After
+// the machine restarts it is not used, since it may not have reached the disk.
+func (m *Manager) useSaved(mk Marker, p *string) bool {
+	if m.o.Saved == "" {
+		return false
+	}
+	var s localState
+	b, err := os.ReadFile(filepath.Join(m.o.Saved, "state.json"))
+	if err != nil || json.Unmarshal(b, &s) != nil || s.MarkerID != mk.ID || s.Generation != mk.Generation || s.Boot == "" || s.Boot != disk.Boot() {
+		return false
+	}
+	*p = m.newLocalFile()
+	if err := disk.Copy(*p, filepath.Join(m.o.Saved, "app.db"), time.Minute); err != nil {
+		m.o.Log.Warn("cannot use the saved copy", "err", err)
+		return false
+	}
+	return true
+}
+
+// copyIsCurrent reports whether the follower's copy holds all the bucket has.
+func (m *Manager) copyIsCurrent(ctx context.Context, mk Marker) bool {
+	m.mu.Lock()
+	at, from := m.copyAt, m.marker
+	m.mu.Unlock()
+	if at == "" || m.o.DB.Path() == "" || from.ID != mk.ID || from.Generation != mk.Generation {
+		return false
+	}
+	now, err := m.position(ctx, mk.Generation)
+	return err == nil && now == at
+}
+
+// settle points the marker at this generation once its first sync is done.
+func (m *Manager) settle(ctx context.Context) error {
+	m.mu.Lock()
+	owed := m.owed
+	m.mu.Unlock()
+	if owed == nil {
+		return nil
+	}
+	mk := *owed
+	mk.Updated = time.Now().UTC()
+	// The lease is checked once more so a slow sync cannot move the marker after
+	// another instance has taken over.
+	rctx, c := context.WithTimeout(ctx, m.o.TTL/3)
+	defer c()
+	if err := m.lease.renew(rctx); err != nil {
 		return err
 	}
 	b, _ := json.Marshal(mk)
 	if _, err := m.o.Store.Put(ctx, markerKey, b, "application/json", storage.Cond{}); err != nil {
 		return err
 	}
-	m.marker = mk
-	if err := m.writeState(localState{MarkerID: mk.ID, Generation: gen, File: filepath.Base(p)}); err != nil {
+	m.mu.Lock()
+	m.marker, m.owed = mk, nil
+	m.mu.Unlock()
+	if err := m.writeState(localState{MarkerID: mk.ID, Generation: mk.Generation, File: filepath.Base(m.o.DB.Path())}); err != nil {
 		return err
 	}
-	m.cleanLocal(p)
+	m.o.Log.Info("the bucket holds a full copy of this generation", "generation", mk.Generation)
+	go m.prune(context.WithoutCancel(ctx), mk.Generation)
 	return nil
+}
+
+func (m *Manager) owes() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.owed != nil
 }
 
 func (m *Manager) openLitestream(ctx context.Context, path string, gen int64) error {
@@ -552,6 +701,9 @@ func (m *Manager) Sync(ctx context.Context) error {
 	m.syncStart = start
 	m.mu.Unlock()
 	err := d.SyncAndWait(ctx)
+	if err == nil {
+		err = m.settle(ctx)
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err != nil {
@@ -616,7 +768,7 @@ func (m *Manager) loop(run context.Context) {
 				switch {
 				case err == nil:
 					renewed = time.Now()
-					m.set(func(s *Status) { s.Holder = m.lease.current })
+					m.set(func(s *Status) { s.Holder = m.lease.held() })
 					if !m.o.DB.Writable() {
 						m.o.DB.SetWritable(true)
 						m.o.Log.Info("lease renewed; writing again")
@@ -634,13 +786,18 @@ func (m *Manager) loop(run context.Context) {
 				m.o.Log.Warn("the bucket cannot be reached; writes are paused")
 			}
 			m.trackDirty()
-			if m.due() && time.Since(lastAttempt) > m.backoff() {
+			if first := m.owes(); (first || m.due()) && time.Since(lastAttempt) > m.backoff() {
 				lastAttempt = time.Now()
 				select {
 				case syncing <- struct{}{}:
 					go func() {
 						defer func() { <-syncing }()
-						sctx, c := context.WithTimeout(run, 10*time.Minute)
+						base := run
+						if first {
+							// Stopping waits for it, rather than start it again.
+							base = context.WithoutCancel(run)
+						}
+						sctx, c := context.WithTimeout(base, 10*time.Minute)
 						defer c()
 						if err := m.Sync(sctx); err != nil && run.Err() == nil {
 							m.o.Log.Error("sync failed", "err", err)
@@ -692,6 +849,9 @@ func (m *Manager) demote(ctx context.Context) {
 	m.o.DB.SetWritable(false)
 	m.set(func(s *Status) { s.Role, s.Since = Follower, time.Now() })
 	m.stopWriter()
+	m.mu.Lock()
+	m.owed, m.copyAt = nil, ""
+	m.mu.Unlock()
 	m.closeLitestream(ctx)
 	// Its file may hold writes the new writer never saw.
 	os.Remove(m.statePath())
@@ -757,6 +917,11 @@ func (m *Manager) Stop(ctx context.Context) error {
 		if e := m.lease.release(ctx); e != nil && err == nil {
 			err = e
 		}
+		if err == nil && m.o.Saved != "" {
+			if e := m.save(ctx); e != nil {
+				m.o.Log.Warn("cannot save a copy for the next start; it will read the bucket", "err", e)
+			}
+		}
 	}
 	m.o.DB.Close()
 	if m.lock != nil {
@@ -767,7 +932,7 @@ func (m *Manager) Stop(ctx context.Context) error {
 }
 
 // prune deletes abandoned generations, keeping recent ones for recovery.
-func (m *Manager) prune(ctx context.Context) {
+func (m *Manager) prune(ctx context.Context, current int64) {
 	newest := map[int64]time.Time{}
 	err := m.o.Store.List(ctx, appPrefix, func(o storage.Object) error {
 		g, ok := genOf(o.Key)
@@ -785,7 +950,7 @@ func (m *Manager) prune(ctx context.Context) {
 	}
 	sort.Slice(gens, func(i, j int) bool { return gens[i] > gens[j] })
 	for i, g := range gens {
-		if i < 3 || g >= m.marker.Generation || time.Since(newest[g]) < m.o.KeepGenerations {
+		if i < 3 || g >= current || time.Since(newest[g]) < m.o.KeepGenerations {
 			continue
 		}
 		var keys []string
@@ -818,7 +983,14 @@ func (m *Manager) RestoreTest(ctx context.Context) (int64, error) {
 	if !ok {
 		return 0, errors.New("the bucket has no replica yet")
 	}
-	dir, err := os.MkdirTemp(m.o.Dir, "restore-test-")
+	base := m.o.Dir
+	if m.o.Saved != "" {
+		base = m.o.Saved // on disk, not in memory
+		if err := os.MkdirAll(base, 0o750); err != nil {
+			return 0, err
+		}
+	}
+	dir, err := os.MkdirTemp(base, "restore-test-")
 	if err != nil {
 		return 0, err
 	}

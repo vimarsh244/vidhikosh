@@ -34,6 +34,7 @@ type Config struct {
 	SecretKey      string
 	TrustedProxies []netip.Prefix
 	CacheDir       string
+	DBDir          string // see LiveDir
 
 	StorageDriver string // s3 | local
 	S3            S3
@@ -107,6 +108,12 @@ func Load() (Config, error) {
 			c.StorageDriver = "s3"
 		}
 	}
+	// DB_DIR may be in memory, so without a bucket it would lose everything.
+	if d := os.Getenv("DB_DIR"); d != "" && c.StorageDriver == "s3" {
+		if c.DBDir, err = filepath.Abs(d); err != nil {
+			return c, err
+		}
+	}
 	return c, c.validate()
 }
 
@@ -141,6 +148,14 @@ func (c Config) validate() error {
 		return fmt.Errorf("ADMIN_USERNAME is set without ADMIN_PASSWORD or ADMIN_PASSWORD_HASH")
 	}
 	return nil
+}
+
+// LiveDir is where the live databases are: DB_DIR, or the cache.
+func (c Config) LiveDir() string {
+	if c.DBDir != "" {
+		return c.DBDir
+	}
+	return c.CacheDir
 }
 
 // Secure reports whether the public address is HTTPS.
