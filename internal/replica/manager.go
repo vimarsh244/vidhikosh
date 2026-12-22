@@ -76,6 +76,7 @@ type Options struct {
 // Status is shown in admin.
 type Status struct {
 	Role        Role
+	Since       time.Time // when it took this role
 	Owner       string
 	Generation  int64
 	Replicated  bool
@@ -213,7 +214,7 @@ func (m *Manager) Start(ctx context.Context) error {
 			return err
 		}
 	case errors.Is(err, errHeld):
-		m.set(func(s *Status) { s.Role, s.Holder = Follower, l })
+		m.set(func(s *Status) { s.Role, s.Since, s.Holder = Follower, time.Now(), l })
 		m.o.Log.Info("another instance is the writer; following", "holder", l.Owner)
 		if err := m.follow(ctx); err != nil {
 			cancel()
@@ -255,7 +256,7 @@ func (m *Manager) startLocal(ctx context.Context) error {
 func (m *Manager) becameWriter(run context.Context) {
 	ctx, cancel := context.WithCancel(run)
 	m.mu.Lock()
-	m.st.Role = Writer
+	m.st.Role, m.st.Since = Writer, time.Now()
 	m.writerCancel = cancel
 	m.writerDone = make(chan struct{})
 	done := m.writerDone
@@ -391,7 +392,8 @@ func (m *Manager) follow(ctx context.Context) error {
 
 // promote runs with the lease held: restore, migrate, replicate, then write.
 func (m *Manager) promote(ctx, run context.Context) error {
-	gen := m.lease.current.Generation
+	gen, mine := m.lease.current.Generation, m.lease.current
+	m.set(func(s *Status) { s.Holder = mine })
 	// Keep the lease alive while restoring a large file.
 	keepCtx, stopKeep := context.WithCancel(ctx)
 	kept := make(chan error, 1)
@@ -688,7 +690,7 @@ func (m *Manager) due() bool {
 func (m *Manager) demote(ctx context.Context) {
 	m.o.Log.Error("writer lease lost; this instance is now read-only")
 	m.o.DB.SetWritable(false)
-	m.set(func(s *Status) { s.Role = Follower })
+	m.set(func(s *Status) { s.Role, s.Since = Follower, time.Now() })
 	m.stopWriter()
 	m.closeLitestream(ctx)
 	// Its file may hold writes the new writer never saw.

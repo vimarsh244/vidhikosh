@@ -193,7 +193,7 @@
     });
     const last = next.at(-1);
     document.title = last.title;
-    $$("#bar a:not(.logo)").forEach(a => a.classList.toggle("on", next.slice(0, 2).some(x => path(x.url) === a.pathname)));
+    $$("#bar a:not(.logo)").forEach(a => a.classList.toggle("on", next.slice(0, 2).some(x => (path(x.url) + "/").startsWith(a.pathname + "/"))));
     slide(quiet);
     if (!quiet && focus) $("h1", last.el)?.focus({ preventScroll: true });
     remember(last); watch();
