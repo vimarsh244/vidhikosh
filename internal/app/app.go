@@ -15,6 +15,7 @@ import (
 	"github.com/vimarsh244/vidhikosh/internal/alerts"
 	"github.com/vimarsh244/vidhikosh/internal/config"
 	"github.com/vimarsh244/vidhikosh/internal/db"
+	"github.com/vimarsh244/vidhikosh/internal/disk"
 	"github.com/vimarsh244/vidhikosh/internal/httpx"
 	"github.com/vimarsh244/vidhikosh/internal/jobs"
 	"github.com/vimarsh244/vidhikosh/internal/library"
@@ -47,6 +48,7 @@ type App struct {
 	// Background runs while this instance is the writer.
 	Background []func(ctx context.Context)
 	Fatal      chan error
+	inUse      *os.File // holds CacheDir for this copy of the app
 
 	wg     sync.WaitGroup
 	cancel context.CancelFunc
@@ -63,7 +65,28 @@ func New(cfg config.Config, version string, log *slog.Logger) (*App, error) {
 	if err := os.MkdirAll(cfg.CacheDir, 0o750); err != nil {
 		return nil, err
 	}
-	o := replica.Options{DB: a.DB, Dir: filepath.Join(cfg.CacheDir, "db"), Log: log}
+	if cfg.StorageDriver == "s3" {
+		dir, f, err := disk.Own(cfg.CacheDir)
+		if err != nil {
+			return nil, err
+		}
+		if dir != cfg.CacheDir {
+			log.Info("another copy of the app is using the cache folder; using one beside it", "folder", dir)
+		}
+		cfg.CacheDir, a.Cfg.CacheDir, a.inUse = dir, dir, f
+	}
+	// What a crash left half done.
+	for _, p := range []string{"mirror-*", "export-*", "search/snapshot.tmp*", "search/*.dl", "*/restore-test-*", "*/*/restore-test-*"} {
+		old, _ := filepath.Glob(filepath.Join(cfg.CacheDir, p))
+		for _, f := range old {
+			os.RemoveAll(f)
+		}
+	}
+	o := replica.Options{DB: a.DB, Dir: filepath.Join(cfg.LiveDir(), "db"), Log: log}
+	if cfg.DBDir != "" {
+		a.DB.Pin = log
+		o.Saved = filepath.Join(cfg.CacheDir, "saved")
+	}
 	var bucket storage.Store
 	if cfg.StorageDriver == "s3" {
 		s3 := storage.NewS3(cfg.S3)
@@ -115,6 +138,10 @@ func New(cfg config.Config, version string, log *slog.Logger) (*App, error) {
 
 // Start opens the database and begins work.
 func (a *App) Start(ctx context.Context) error {
+	// The search index does not need the database to open, and either may take
+	// half a minute to come from the bucket.
+	index := make(chan error, 1)
+	go func() { index <- a.Index.Open(ctx) }()
 	if err := a.Replica.Start(ctx); err != nil {
 		return err
 	}
@@ -125,7 +152,7 @@ func (a *App) Start(ctx context.Context) error {
 	}
 	run, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	a.run, a.cancel = run, cancel
-	if err := a.Index.Open(ctx); err != nil {
+	if err := <-index; err != nil {
 		return fmt.Errorf("search index: %w", err)
 	}
 	a.wg.Add(1)
@@ -256,5 +283,12 @@ func (a *App) Stop(ctx context.Context) error {
 		err = errors.Join(err, errors.New("the search index did not stop in time"))
 	}
 	a.Index.Close()
+	if err == nil {
+		// Only now is it certain that the database holds all that the index does.
+		a.Index.Keep()
+	}
+	if a.inUse != nil {
+		a.inUse.Close()
+	}
 	return err
 }

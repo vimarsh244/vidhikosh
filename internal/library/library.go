@@ -368,6 +368,9 @@ func (l *Library) OpenOriginal(ctx context.Context, f File) (*os.File, error) {
 	return l.Cache.Open(ctx, f.Key)
 }
 
+// The plus sign keeps SQLite from going through every scanned page there is.
+const scannedPages = `SELECT page FROM pages WHERE sha256=? AND +method='ocr'`
+
 type textObject struct {
 	Pages []reader.Page `json:"pages"`
 }
@@ -454,7 +457,7 @@ func (l *Library) Text(ctx context.Context, sha string) ([]reader.Page, error) {
 	if err := ungz(b, &t); err != nil {
 		return nil, err
 	}
-	rows, err := l.DB.Read().QueryContext(ctx, `SELECT page FROM pages WHERE sha256=? AND method='ocr'`, sha)
+	rows, err := l.DB.Read().QueryContext(ctx, scannedPages, sha)
 	if err != nil {
 		return nil, err
 	}

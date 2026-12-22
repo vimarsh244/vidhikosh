@@ -84,13 +84,17 @@ A self-hosted, open-source library of Indian tax and regulatory documents. It fe
 3. Serve reads at once; take the writer lease before any write.
 4. No bucket configured: use local disk and say so clearly in admin.
 
-**One writer, safe deploys.** Coolify starts the new container before stopping the old one, and two writers on one replica path would corrupt it.
+**One writer, safe deploys.** Two containers can overlap, and two writers on one replica path would corrupt it. (Coolify overlaps them only for a Dockerfile resource. For a compose resource it stops the old one first, so a deploy is a short outage.)
 - A lease object in the bucket, taken with conditional writes, allows one writer. Litestream's Go code includes an S3 leaser; its CLI did not use it as of June 2026, so we embed the library or manage the lease ourselves.
 - The new container becomes healthy as a **read-only follower**. The old one gets SIGTERM, flushes, releases the lease; the new one catches up and takes over. Writes pause for a few seconds.
 - A writer that loses its lease stops writing immediately.
 - Conditional writes: R2 documents them. MinIO depends on version. **B2 reportedly lacks them**, so there the app runs in stop-then-start mode.
 
-**Disk is a cache.** Any free space works. A Coolify volume is optional and only makes restarts faster.
+**Disk is a cache.** Any free space works. The compose file mounts a volume at `/cache`; it only makes restarts faster.
+- **The live database is in memory** (`DB_DIR`, a tmpfs). Litestream holds SQLite's write lock while it waits for the disk, and on a busy server that locked everyone out for seconds at a time. Pages are pinned, so they are not swapped out.
+- A clean stop saves the database to the volume. The next start uses that copy only if the bucket's marker still names it and the machine has not restarted since; otherwise it restores from the bucket.
+- The search index stays on the volume, and is read again only after a clean stop on the same boot; otherwise the snapshot is downloaded.
+- **Writing opens before the first full copy.** The marker moves to the new generation only when that copy is in the bucket. A crash before then goes back to the generation before, which is what a crash in that minute would have cost anyway.
 
 **The bucket becomes the single point of failure**, so: object versioning where the provider has it, an optional second bucket mirrored nightly, and a monthly restore test.
 
@@ -335,13 +339,13 @@ Separate module, schema, bucket prefix and encryption key. It can only be enable
 ## 13. Deployment
 
 - **Dockerfile:** multi-stage; `debian-slim` runtime with Poppler, Tesseract `eng`+`hin`, fonts; non-root; healthcheck.
-- **docker-compose.yml** for Coolify: **one service, no required volume**. An override file publishes ports locally and adds a small S3 server (versitygw; MinIO no longer publishes images).
+- **docker-compose.yml** for Coolify: **one service, one cache volume that may be lost**. An override file publishes ports locally and adds a small S3 server (versitygw; MinIO no longer publishes images).
 - Migrations run when the writer lease is held. Graceful shutdown. `/healthz`, `/readyz`, Prometheus `/metrics` (admin only).
 - **Backups:** Litestream history for point-in-time restore, optional mirror bucket, monthly automatic restore test.
 
 ```
 BASE_URL=            LISTEN_ADDR=:8080     MODE=app|agent
-SECRET_KEY=          TRUSTED_PROXIES=      CACHE_DIR=/cache
+SECRET_KEY=          TRUSTED_PROXIES=      CACHE_DIR=/cache   DB_DIR=/live
 STORAGE_DRIVER=s3|local   S3_ENDPOINT=   S3_REGION=auto   S3_BUCKET=
 S3_ACCESS_KEY=   S3_SECRET_KEY=   S3_PATH_STYLE=true   S3_PREFIX=
 MIRROR_S3_*=     (optional second bucket)
@@ -413,7 +417,7 @@ Everything is built, in this order, each step a working commit set.
 | Judgments dwarf everything | Keep tax matters only, separate index file |
 | SQLite outgrown (more than one writer needed, or search too slow past ~1M pages) | Storage and search sit behind Go interfaces; move to managed Postgres + pgvector. The app stays stateless |
 | Two writers at once | Lease, read-only follower, tests in section 14 |
-| Large index slows cold starts | Serve from catalogue while it downloads; optional cache volume |
+| Large index slows cold starts | Serve from catalogue while it downloads; cache volume |
 | Bucket lost | Versioning, mirror bucket, Parquet export |
 | Tax matters hard to pick from 17.8M judgments | Case type and party rules, measured on a labelled sample |
 | Wrong text read from bad scans | Confidence shown, original always beside it |

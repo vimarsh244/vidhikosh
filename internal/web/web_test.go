@@ -263,6 +263,12 @@ func TestBreakGlassAndRoles(t *testing.T) {
 	if r, _ := x.get("/admin/system"); r.StatusCode != 200 {
 		t.Fatalf("admin %d", r.StatusCode)
 	}
+	if err := x.a.DB.Exec(context.Background(), `INSERT INTO source_checks(key,name,url,ok,status,bytes,ms,detail,checked_at) VALUES('k','A site','https://a.example',1,200,2048,5,'works',1)`); err != nil {
+		t.Fatal(err)
+	}
+	if r, b := x.get("/admin/check"); r.StatusCode != 200 || !strings.Contains(b, "2 KB") {
+		t.Fatalf("source check %d", r.StatusCode)
+	}
 	x.c = x.browser()
 	x.user("reader@x.example", "reader")
 	for _, p := range []string{"/admin", "/admin/users", "/inbox", "/metrics"} {

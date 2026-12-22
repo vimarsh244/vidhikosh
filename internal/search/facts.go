@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 )
 
 // fact is what filters, counts and date order need to know about a document.
@@ -167,14 +168,30 @@ type scored struct {
 	rank float64 // lower is better
 }
 
+// Words on this many pages take a second or so to look up. While documents come
+// in the index changes all the time, so what was found is used for a minute
+// anyway. Filters, counts and hidden documents are still as they are now; only
+// what was added within the minute can be missing.
+var (
+	manyPages = 20000
+	manyFor   = time.Minute
+)
+
 // scan finds every page and title that m matches. tags narrow it when nothing
-// wider is at hand; the caller still has to filter.
-func (x *Index) scan(ctx context.Context, m, tags string, ranks bool) (*scan, error) {
+// wider is at hand; the caller still has to filter. With mayLate, what it finds
+// can lack the last minute's changes, and late says whether it can.
+func (x *Index) scan(ctx context.Context, m, tags string, ranks, mayLate bool) (found *scan, late bool, err error) {
 	key := func(tags string, ranks bool) string { return fmt.Sprint(m, "\x00", tags, "\x00", ranks) }
 	gen := x.gen.Load()
-	for _, k := range []string{key("", true), key(tags, true), key("", ranks), key(tags, ranks)} {
+	keys := []string{key("", true), key(tags, true), key("", ranks), key(tags, ranks)}
+	for _, k := range keys {
 		if v, ok := x.scans.get(gen, k); ok {
-			return v.(*scan), nil
+			return v.(*scan), false, nil
+		}
+	}
+	for _, k := range keys {
+		if v, ok := x.scans.late(k); ok && mayLate {
+			return v.(*scan), true, nil
 		}
 	}
 	cols := `rowid, 0.0`
@@ -182,7 +199,7 @@ func (x *Index) scan(ctx context.Context, m, tags string, ranks bool) (*scan, er
 		cols = `rowid, rank`
 	}
 	var s scan
-	var err, terr error
+	var terr error
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		s.titles, terr = x.rows(ctx, `SELECT `+cols+` FROM title_fts WHERE title_fts MATCH ?`, combine("title number summary", m, tags))
@@ -190,12 +207,16 @@ func (x *Index) scan(ctx context.Context, m, tags string, ranks bool) (*scan, er
 	s.pages, err = x.rows(ctx, `SELECT `+cols+` FROM page_fts WHERE page_fts MATCH ?`, combine("title body", m, tags))
 	wg.Wait()
 	if err = errors.Join(err, terr); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if ctx.Err() == nil {
-		x.scans.put(gen, key(tags, ranks), &s, len(s.pages)+len(s.titles)+1000)
+		var keep time.Duration
+		if len(s.pages) >= manyPages {
+			keep = manyFor
+		}
+		x.scans.put(gen, key(tags, ranks), &s, len(s.pages)+len(s.titles)+1000, keep)
 	}
-	return &s, nil
+	return &s, false, nil
 }
 
 func (x *Index) rows(ctx context.Context, q string, args ...any) ([]scored, error) {

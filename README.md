@@ -50,10 +50,14 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
 1. Create a bucket (R2 or any S3 service that supports conditional writes) and a key for it.
 2. Add a **Docker Compose** resource from this repository.
 3. Set the variables in [.env.example](.env.example). Make `SECRET_KEY` with `openssl rand -hex 32` and keep a copy elsewhere: it encrypts the stored secrets.
-4. Give the service a domain on port 8080 and deploy. No volume is needed.
+4. Give the service a domain on port 8080 and deploy. The compose file makes one volume, a cache that only speeds up the next start.
 5. Sign in as the environment admin. Run **Admin → Sources → Source check** from the server, turn on the sources you want, then add a sign-in provider (Mailcow, Google, Microsoft, or any OIDC issuer).
 
 The container is disposable: files, the database and the search index live in the bucket. The database is synced on the interval set in **Admin → Storage** (1 minute unless changed) and always on a clean stop. A hard crash can lose at most one interval.
+
+The compose file keeps the live database (`DB_DIR=/live`) and the search index in memory, so a busy disk does not slow down saving or searching. With 70,000 documents that is about 1.5 GB. If the server is short of memory, remove `DB_DIR`, `tmpfs` and `ulimits` from the compose file: everything then works from the disk.
+
+Coolify stops the old container of a compose resource before it starts the new one, so each deploy is a short outage.
 
 ### Mailcow
 

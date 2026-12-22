@@ -231,16 +231,21 @@ func orEmpty(m map[string]string) map[string]string {
 	return m
 }
 
+// The index on numbers leaves out empty ones, and SQLite uses it only when told
+// that this number is not one. The plus sign keeps it from going through all the
+// documents of the source instead of the few sources of the document.
+const twinByNumber = `SELECT d.id FROM documents d WHERE d.number_norm=? AND d.number_norm<>'' AND d.law=? AND d.id<>?
+		AND d.date<>'' AND abs(julianday(d.date)-julianday(?))<=12
+		AND NOT EXISTS (SELECT 1 FROM document_sources s WHERE s.document_id=d.id AND +s.source=?)
+		ORDER BY abs(julianday(d.date)-julianday(?)), d.id LIMIT 1`
+
 // findTwin looks for the same document already known from another source.
 func findTwin(ctx context.Context, tx *sql.Tx, not int64, kind, law, norm, date, source string) (int64, error) {
 	if norm == "" || date == "" {
 		return 0, nil
 	}
 	var id int64
-	err := tx.QueryRowContext(ctx, `SELECT d.id FROM documents d WHERE d.number_norm=? AND d.law=? AND d.id<>?
-		AND d.date<>'' AND abs(julianday(d.date)-julianday(?))<=12
-		AND NOT EXISTS (SELECT 1 FROM document_sources s WHERE s.document_id=d.id AND s.source=?)
-		ORDER BY abs(julianday(d.date)-julianday(?)), d.id LIMIT 1`, norm, law, not, date, source, date).Scan(&id)
+	err := tx.QueryRowContext(ctx, twinByNumber, norm, law, not, date, source, date).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}

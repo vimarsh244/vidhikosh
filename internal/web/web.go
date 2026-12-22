@@ -323,7 +323,8 @@ func durText(d time.Duration) string {
 	return d.String()
 }
 
-func bytesText(n int64) string {
+func bytesText(v any) string {
+	n, _ := whole(v)
 	switch {
 	case n >= 1<<30:
 		return fmt.Sprintf("%.1f GB", float64(n)/(1<<30))
@@ -335,14 +336,19 @@ func bytesText(n int64) string {
 	return fmt.Sprintf("%d B", n)
 }
 
-func num(v any) string {
-	var n int64
+func whole(v any) (int64, bool) {
 	switch x := v.(type) {
 	case int:
-		n = int64(x)
+		return int64(x), true
 	case int64:
-		n = x
-	default:
+		return x, true
+	}
+	return 0, false
+}
+
+func num(v any) string {
+	n, ok := whole(v)
+	if !ok {
 		return fmt.Sprint(v)
 	}
 	s := strconv.FormatInt(n, 10)

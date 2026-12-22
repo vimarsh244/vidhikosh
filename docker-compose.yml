@@ -1,4 +1,5 @@
-# For Coolify: one service, no volume. Everything lasting is in the bucket.
+# For Coolify: one service. Everything lasting is in the bucket. The volume only
+# makes the next start quicker, and may be deleted while the app is stopped.
 services:
   vidhikosh:
     build:
@@ -11,7 +12,20 @@ services:
     stop_grace_period: 2m30s
     expose:
       - "8080"
+    # On a busy server, people's clicks go before most other work.
+    cpu_shares: 4096
+    # Leave to keep the database and the search index in memory (about 1.5 GB
+    # with 70,000 documents). It takes at most an eighth of the memory for each.
+    ulimits:
+      memlock: -1
+    volumes:
+      - cache:/cache
+    # The live database. In memory, no save waits for a slow disk. It is copied
+    # to the bucket as it changes, and to the volume at a clean stop.
+    tmpfs:
+      - /live:uid=10001,mode=0700
     environment:
+      DB_DIR: /live
       BASE_URL: ${BASE_URL:?set the public address}
       SECRET_KEY: ${SECRET_KEY:?openssl rand -hex 32}
       # Coolify's proxy reaches the app from its own network.
@@ -36,3 +50,5 @@ services:
       OCR_WORKERS: ${OCR_WORKERS:-2}
       FETCH_USER_AGENT: ${FETCH_USER_AGENT:-}
       NOTICES_ENABLED: ${NOTICES_ENABLED:-false}
+volumes:
+  cache:

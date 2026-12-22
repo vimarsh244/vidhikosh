@@ -73,7 +73,7 @@ func TestScanAgreesWithIndex(t *testing.T) {
 			for _, state := range []string{"cold", "warm"} {
 				x.gen.Add(1)
 				if state == "warm" && m != "" {
-					if _, err := x.scan(ctx, m, "", true); err != nil {
+					if _, _, err := x.scan(ctx, m, "", true, false); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -184,7 +184,7 @@ func TestBestIsTheIndexOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		found, err := x.scan(ctx, m, "", true)
+		found, _, err := x.scan(ctx, m, "", true, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -268,7 +268,7 @@ func TestKeptUntilTheIndexChanges(t *testing.T) {
 func TestKeptStaysSmall(t *testing.T) {
 	k := kept{most: 100}
 	for i := range 50 {
-		k.put(1, fmt.Sprint(i), i, 30)
+		k.put(1, fmt.Sprint(i), i, 30, 0)
 		if v, ok := k.get(1, fmt.Sprint(i)); !ok || v != i {
 			t.Fatal("the newest is gone")
 		}
@@ -276,13 +276,13 @@ func TestKeptStaysSmall(t *testing.T) {
 			t.Fatalf("holds %d in %d", k.used, len(k.m))
 		}
 	}
-	k.put(1, "big", 0, 101)
-	k.put(1, "49", 7, 40)
+	k.put(1, "big", 0, 101, 0)
+	k.put(1, "49", 7, 40, 0)
 	if _, ok := k.get(1, "big"); ok || k.used != 30*(len(k.m)-1)+40 {
 		t.Errorf("holds %d in %d", k.used, len(k.m))
 	}
-	k.put(2, "a", 1, 1)
-	k.put(1, "late", 1, 1)
+	k.put(2, "a", 1, 1, 0)
+	k.put(1, "late", 1, 1, 0)
 	if _, ok := k.get(1, "49"); ok || len(k.m) != 1 || k.used != 1 {
 		t.Error("work from before a change was kept")
 	}
@@ -303,5 +303,71 @@ func TestTop(t *testing.T) {
 		if got := p.list(); !slices.Equal(got, all[:min(n, len(all))]) {
 			t.Fatalf("top %d of %v: %v", n, all, got)
 		}
+	}
+}
+
+// While documents come in, what was found for common words is used again, but
+// never to show what is hidden, for an alert, or for longer than it should be.
+func TestCommonWordsAreKeptForAWhile(t *testing.T) {
+	x := testIndex(t, 300)
+	ctx := context.Background()
+	defer func(n int, d time.Duration) { manyPages, manyFor = n, d }(manyPages, manyFor)
+	manyPages, manyFor = 50, time.Hour
+	add := func(id int64) {
+		t.Helper()
+		if err := x.write(ctx, func(tx *sql.Tx) error {
+			return x.insert(ctx, tx, library.Document{ID: id, Title: "tax", Law: "gst", Date: "2024-05-01", CreatedAt: time.Unix(1e9+id, 0)}, library.Judgment{}, nil, []library.DocPage{{Page: reader.Page{N: 1, Text: "tax", Quality: 90}}})
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	total := func(q Query) int {
+		t.Helper()
+		a, err := x.answer(ctx, q, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.total
+	}
+	tax := Parse("tax")
+	n := total(tax)
+	add(10001)
+	if got := total(tax); got != n {
+		t.Fatalf("looked everything up again: %d documents, had %d", got, n)
+	}
+	alert := tax
+	alert.Since, alert.Sort = 1e9+10000, "newest"
+	if a, err := x.answer(ctx, alert, nil); err != nil || len(a.ranked) != 1 {
+		t.Fatalf("an alert missed the new document: %v %v", a.ranked, err)
+	}
+	// The alert looked everything up, and others now share that.
+	if got := total(tax); got != n+1 {
+		t.Fatalf("%d documents, want %d", got, n+1)
+	}
+	// Hidden documents go at once.
+	if err := x.write(ctx, func(tx *sql.Tx) error { x.changed[10001] = fact{}; return remove(ctx, tx, 10001) }); err != nil {
+		t.Fatal(err)
+	}
+	if got := total(tax); got != n {
+		t.Fatalf("a hidden document is still found: %d, want %d", got, n)
+	}
+	// When the time is over the new one shows, though nothing changes any more.
+	add(10003)
+	total(tax)
+	for k, i := range x.scans.m {
+		i.until = time.Now()
+		x.scans.m[k] = i
+	}
+	if got := total(tax); got != n+1 {
+		t.Fatalf("the new document never shows: %d, want %d", got, n+1)
+	}
+	// Words that are quick to look up always see everything.
+	manyPages = 1 << 30
+	add(10005)
+	x.scans.m = nil
+	n = total(tax)
+	add(10007)
+	if got := total(tax); got != n+1 {
+		t.Fatalf("%d documents, want %d", got, n+1)
 	}
 }

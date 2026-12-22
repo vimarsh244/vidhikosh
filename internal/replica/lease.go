@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/vimarsh244/vidhikosh/internal/storage"
@@ -43,10 +44,18 @@ type leaser struct {
 	ttl         time.Duration
 	conditional bool
 
+	mu       sync.Mutex // one request at a time; the rest is guarded by it
 	etag     string
 	current  Lease
 	seenETag string // the other holder's lease as last observed
 	seenAt   time.Time
+}
+
+// held returns the lease as this instance last wrote it.
+func (l *leaser) held() Lease {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.current
 }
 
 func (l *leaser) read(ctx context.Context) (Lease, string, error) {
@@ -78,6 +87,8 @@ func (l *leaser) write(ctx context.Context, x Lease, c storage.Cond) (string, er
 // timestamp is taken at once so a cold start is not delayed; if that is ever
 // wrong, generations keep the two writers apart.
 func (l *leaser) acquire(ctx context.Context) (Lease, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	cur, etag, err := l.read(ctx)
 	cond := storage.Cond{}
 	switch {
@@ -132,6 +143,8 @@ func (l *leaser) acquire(ctx context.Context) (Lease, error) {
 
 // renew extends the lease. errHeld means it was lost for good.
 func (l *leaser) renew(ctx context.Context) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	next := l.current
 	next.Renewed = time.Now().UTC()
 	if !l.conditional {
@@ -164,6 +177,8 @@ func (l *leaser) renew(ctx context.Context) error {
 }
 
 func (l *leaser) release(ctx context.Context) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	next := l.current
 	next.Released = true
 	next.Renewed = time.Now().UTC()
