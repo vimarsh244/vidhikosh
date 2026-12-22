@@ -90,11 +90,22 @@ func TestLinkEarlier(t *testing.T) {
 	}
 }
 
-// It holds the only write lock, so it must never read the whole table.
-func TestLinkingUsesIndexes(t *testing.T) {
+// These run for every document, most of them holding the only write lock, so none
+// may read a whole table, or everything of one source or law.
+func TestLookupsUseIndexes(t *testing.T) {
 	r := linkDB(t).Read()
-	for name, c := range map[string]struct{ q, index string }{"linkOwn": {linkOwn, "refs_own"}, "linkEarlier": {linkEarlier, "refs_norm"}} {
-		rows, err := r.Query(`EXPLAIN QUERY PLAN `+c.q, 1)
+	for name, c := range map[string]struct {
+		q     string
+		args  int
+		index []string
+	}{
+		"linkOwn":      {linkOwn, 1, []string{"refs_own "}},
+		"linkEarlier":  {linkEarlier, 1, []string{"refs_norm "}},
+		"twinByNumber": {twinByNumber, 6, []string{"documents_number (number_norm=?)", "document_sources_doc (document_id=?)"}},
+		"twinByFile":   {twinByFile, 3, []string{"document_files_sha (sha256=?)", "document_sources_doc (document_id=?)"}},
+		"scannedPages": {scannedPages, 1, []string{"PRIMARY KEY (sha256=?)"}},
+	} {
+		rows, err := r.Query(`EXPLAIN QUERY PLAN `+c.q, make([]any, c.args)...)
 		if err != nil {
 			t.Fatal(name, err)
 		}
@@ -111,8 +122,10 @@ func TestLinkingUsesIndexes(t *testing.T) {
 			}
 		}
 		rows.Close()
-		if !strings.Contains(strings.Join(plan, "; "), c.index+" ") {
-			t.Errorf("%s does not use %s: %s", name, c.index, plan)
+		for _, x := range c.index {
+			if !strings.Contains(strings.Join(plan, "; "), x) {
+				t.Errorf("%s does not use %s: %q", name, x, plan)
+			}
 		}
 	}
 }

@@ -162,9 +162,7 @@ func (l *Library) fetch(ctx context.Context, p fetchJob, resolve SourceResolver)
 		// same number or none: it is the same document from another site.
 		if len(files) == 1 {
 			var twin int64
-			err := tx.QueryRowContext(ctx, `SELECT d.id FROM document_files f JOIN documents d ON d.id=f.document_id JOIN documents me ON me.id=?2
-				WHERE f.sha256=?1 AND d.id<>me.id AND (d.number_norm=me.number_norm OR d.number_norm='' OR me.number_norm='')
-				AND NOT EXISTS (SELECT 1 FROM document_sources s WHERE s.document_id=d.id AND s.source=?3) LIMIT 1`, files[0].SHA, id, p.Source).Scan(&twin)
+			err := tx.QueryRowContext(ctx, twinByFile, files[0].SHA, id, p.Source).Scan(&twin)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
@@ -758,6 +756,12 @@ func mergeRefs(in []refs.Ref) []refs.Ref {
 }
 
 const linkable = `('notification','circular','instruction','order','gsr','so','case','gazette')`
+
+// twinByFile finds another document with the same file and number, or none. The
+// plus sign is there for the reason twinByNumber gives.
+const twinByFile = `SELECT d.id FROM document_files f JOIN documents d ON d.id=f.document_id JOIN documents me ON me.id=?2
+	WHERE f.sha256=?1 AND d.id<>me.id AND (d.number_norm=me.number_norm OR d.number_norm='' OR me.number_norm='')
+	AND NOT EXISTS (SELECT 1 FROM document_sources s WHERE s.document_id=d.id AND +s.source=?3) LIMIT 1`
 
 // linkOwn finds what a document cites. refs_own keeps it from reading every
 // other mention of the same number.
