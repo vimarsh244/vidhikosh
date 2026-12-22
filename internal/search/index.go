@@ -81,16 +81,17 @@ type Index struct {
 	facts facts
 	// changed is what the open transaction does to facts, guarded by wmu.
 	changed map[int64]fact
-	// gen counts committed changes, so kept answers are never out of date.
-	gen  atomic.Int64
-	kept kept
+	// gen counts committed changes, so what is kept is never out of date.
+	gen   atomic.Int64
+	kept  kept // answers
+	scans kept // sized by their rows, at 16 bytes each
 }
 
 // New builds an index rooted at dir.
 func New(dir string, lib *library.Library, store storage.Store, log *slog.Logger) *Index {
 	enc, _ := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedDefault), zstd.WithEncoderConcurrency(1))
 	dec, _ := zstd.NewReader(nil, zstd.WithDecoderConcurrency(2), zstd.WithDecoderMaxMemory(256<<20))
-	return &Index{Dir: dir, Lib: lib, Store: store, Log: log, wake: make(chan struct{}, 1), enc: enc, dec: dec}
+	return &Index{Dir: dir, Lib: lib, Store: store, Log: log, wake: make(chan struct{}, 1), enc: enc, dec: dec, kept: kept{most: 128}, scans: kept{most: 2 << 20}}
 }
 
 func open(path string, ro bool) (*sql.DB, error) {

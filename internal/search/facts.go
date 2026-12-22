@@ -1,8 +1,11 @@
 package search
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -97,11 +100,6 @@ func (f *facts) get(id int64) *fact {
 	return &f.all[id]
 }
 
-// inRange reports whether a date is within the filter.
-func (f Filters) inRange(date string) bool {
-	return (f.From == "" || date >= f.From) && (f.To == "" || (date != "" && date <= f.To))
-}
-
 // test is tagExpr for documents in memory. Values are compared the way the
 // index writes them, without case or punctuation.
 func (f Filters) test() func(*fact) bool {
@@ -136,6 +134,9 @@ func (f Filters) test() func(*fact) bool {
 	add("auth", f.Authority, func(d *fact) string { return d.authority }, false)
 	add("year", f.Year, func(d *fact) string { return d.year }, false)
 	return func(d *fact) bool {
+		if (f.From != "" && d.date < f.From) || (f.To != "" && (d.date == "" || d.date > f.To)) {
+			return false
+		}
 		for _, t := range all {
 			if !t(d) {
 				return false
@@ -145,61 +146,155 @@ func (f Filters) test() func(*fact) bool {
 	}
 }
 
-// factCap bounds the pages counted, so a very common word cannot make it slow.
-const factCap = 40000
+// wanted picks the documents that pass the filters and are not in out. The
+// caller holds the facts' lock.
+func (x *Index) wanted(f Filters, out map[int64]bool) func(id int64) bool {
+	ok := f.test()
+	return func(id int64) bool {
+		d := x.facts.get(id)
+		return d.held && !out[id] && ok(d)
+	}
+}
 
-// matched lists every matching document. capped means there may be more.
-func (x *Index) matched(ctx context.Context, f Filters, m, tags, not string) (ids []int64, capped bool, err error) {
-	if m == "" {
-		ok := f.test()
-		x.facts.mu.RLock()
-		for id := range x.facts.all {
-			if d := &x.facts.all[id]; d.held && ok(d) {
-				ids = append(ids, int64(id))
-			}
+// scan is everything some words match, in row order. Filters, counts and either
+// order are then worked out in memory, so one scan serves them all.
+type scan struct {
+	pages, titles []scored
+}
+
+type scored struct {
+	row  int64
+	rank float64 // lower is better
+}
+
+// scan finds every page and title that m matches. tags narrow it when nothing
+// wider is at hand; the caller still has to filter.
+func (x *Index) scan(ctx context.Context, m, tags string, ranks bool) (*scan, error) {
+	key := func(tags string, ranks bool) string { return fmt.Sprint(m, "\x00", tags, "\x00", ranks) }
+	gen := x.gen.Load()
+	for _, k := range []string{key("", true), key(tags, true), key("", ranks), key(tags, ranks)} {
+		if v, ok := x.scans.get(gen, k); ok {
+			return v.(*scan), nil
 		}
-		x.facts.mu.RUnlock()
-	} else {
-		seen := map[int64]bool{}
-		rows, err := x.rd().QueryContext(ctx, `SELECT rowid>>14 AS doc, count(*) FROM (SELECT rowid FROM page_fts WHERE page_fts MATCH ? LIMIT ?) GROUP BY doc`, combine("title body", m, tags), factCap)
-		if err != nil {
-			return nil, false, ftsErr(err)
+	}
+	cols := `rowid, 0.0`
+	if ranks {
+		cols = `rowid, rank`
+	}
+	var s scan
+	var err, terr error
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		s.titles, terr = x.rows(ctx, `SELECT `+cols+` FROM title_fts WHERE title_fts MATCH ?`, combine("title number summary", m, tags))
+	})
+	s.pages, err = x.rows(ctx, `SELECT `+cols+` FROM page_fts WHERE page_fts MATCH ?`, combine("title body", m, tags))
+	wg.Wait()
+	if err = errors.Join(err, terr); err != nil {
+		return nil, err
+	}
+	if ctx.Err() == nil {
+		x.scans.put(gen, key(tags, ranks), &s, len(s.pages)+len(s.titles)+1000)
+	}
+	return &s, nil
+}
+
+func (x *Index) rows(ctx context.Context, q string, args ...any) ([]scored, error) {
+	rows, err := x.rd().QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, ftsErr(err)
+	}
+	defer rows.Close()
+	var out []scored
+	for rows.Next() {
+		var s scored
+		if err := rows.Scan(&s.row, &s.rank); err != nil {
+			return nil, err
 		}
-		pages := 0
-		for rows.Next() {
-			var id int64
-			var n int
-			if err := rows.Scan(&id, &n); err != nil {
-				rows.Close()
-				return nil, false, err
-			}
-			pages += n
-			seen[id] = true
+		out = append(out, s)
+	}
+	return out, ftsErr(rows.Err())
+}
+
+// docs lists the documents that have a matching page or title.
+func (s *scan) docs(ok func(id int64) bool) []int64 {
+	var ids []int64
+	last := int64(-1)
+	add := func(id int64) {
+		if id != last && ok(id) {
 			ids = append(ids, id)
 		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return nil, false, ftsErr(err)
+		last = id
+	}
+	// Both lists are in order, so merging them finds the repeats.
+	t := s.titles
+	for _, p := range s.pages {
+		id := p.row >> pageBits
+		for len(t) > 0 && t[0].row <= id {
+			add(t[0].row)
+			t = t[1:]
 		}
-		capped = pages >= factCap
-		more, err := x.idsOf(ctx, `SELECT rowid FROM title_fts WHERE title_fts MATCH ?`, combine("title number summary", m, tags))
-		if err != nil {
-			return nil, false, err
-		}
-		for _, id := range more {
-			if !seen[id] {
-				ids = append(ids, id)
+		add(id)
+	}
+	for _, r := range t {
+		add(r.row)
+	}
+	return ids
+}
+
+// bestPages finds each document's best page, where one matched.
+func (s *scan) bestPages(docs []rankedDoc) map[int64]int64 {
+	out := make(map[int64]int64, len(docs))
+	for _, d := range docs {
+		i, _ := slices.BinarySearchFunc(s.pages, d.id<<pageBits, func(p scored, row int64) int { return cmp.Compare(p.row, row) })
+		top := i
+		for ; i < len(s.pages) && s.pages[i].row>>pageBits == d.id; i++ {
+			if s.pages[i].rank < s.pages[top].rank {
+				top = i
 			}
+			out[d.id] = s.pages[top].row
 		}
 	}
-	out, err := x.leftOut(ctx, not)
-	if err != nil {
-		return nil, false, err
+	return out
+}
+
+// best returns the n best of a list, best first. Equals stay in row order.
+func best(all []scored, n int, ok func(row int64) bool) []scored {
+	t := top[scored]{n: n, order: func(a, b scored) int {
+		if c := cmp.Compare(a.rank, b.rank); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.row, b.row)
+	}}
+	for _, s := range all {
+		if t.near(s) && ok(s.row) {
+			t.add(s)
+		}
 	}
-	if len(out) > 0 {
-		ids = slices.DeleteFunc(ids, func(id int64) bool { return out[id] })
+	return t.list()
+}
+
+// top keeps the first n of a long list in some order, without sorting it all.
+type top[T any] struct {
+	n     int
+	order func(a, b T) int
+	all   []T
+	full  bool // all[n-1] is then the last that can still make it
+}
+
+func (t *top[T]) near(v T) bool { return !t.full || t.order(v, t.all[t.n-1]) < 0 }
+
+func (t *top[T]) add(v T) {
+	if t.all = append(t.all, v); len(t.all) >= 2*t.n {
+		t.list()
 	}
-	return ids, capped, nil
+}
+
+func (t *top[T]) list() []T {
+	slices.SortFunc(t.all, t.order)
+	if len(t.all) >= t.n {
+		t.all, t.full = t.all[:t.n], true
+	}
+	return t.all
 }
 
 // leftOut lists the documents that have a word the query excludes.
@@ -207,81 +302,47 @@ func (x *Index) leftOut(ctx context.Context, not string) (map[int64]bool, error)
 	if not == "" {
 		return nil, nil
 	}
-	ids, err := x.idsOf(ctx, `SELECT DISTINCT rowid>>14 FROM page_fts WHERE page_fts MATCH ? UNION SELECT rowid FROM title_fts WHERE title_fts MATCH ?`,
+	rows, err := x.rows(ctx, `SELECT DISTINCT rowid>>14, 0.0 FROM page_fts WHERE page_fts MATCH ? UNION SELECT rowid, 0.0 FROM title_fts WHERE title_fts MATCH ?`,
 		combine("title body", "("+not+")", ""), combine("title number summary", "("+not+")", ""))
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[int64]bool, len(ids))
-	for _, id := range ids {
-		out[id] = true
+	out := make(map[int64]bool, len(rows))
+	for _, r := range rows {
+		out[r.row] = true
 	}
 	return out, nil
-}
-
-func (x *Index) idsOf(ctx context.Context, q string, args ...any) ([]int64, error) {
-	rows, err := x.rd().QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, ftsErr(err)
-	}
-	defer rows.Close()
-	var out []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		out = append(out, id)
-	}
-	return out, ftsErr(rows.Err())
 }
 
 const listMost = 1000
 
 // byDate orders documents by date instead of relevance, and keeps the first
-// thousand.
+// thousand. The caller holds the facts' lock.
 func (x *Index) byDate(ids []int64, q Query) []rankedDoc {
 	type item struct {
 		id   int64
 		date string
 	}
-	order := func(a, b item) int {
+	t := top[item]{n: listMost, order: func(a, b item) int {
 		c := strings.Compare(b.date, a.date)
 		if c == 0 {
-			c = int(b.id - a.id)
+			c = cmp.Compare(b.id, a.id)
 		}
 		if q.Sort == "oldest" {
 			return -c
 		}
 		return c
-	}
-	var top []item
-	full := false // top[listMost-1] is then the last that can still be listed
-	trim := func() {
-		slices.SortFunc(top, order)
-		if len(top) >= listMost {
-			top, full = top[:listMost], true
-		}
-	}
-	x.facts.mu.RLock()
+	}}
 	for _, id := range ids {
 		d := x.facts.get(id)
-		if !d.held || d.date == "" || !q.Filters.inRange(d.date) || (q.Since > 0 && d.created <= q.Since) {
-			continue
-		}
-		it := item{id, d.date}
-		if full && order(it, top[listMost-1]) > 0 {
-			continue
-		}
-		if top = append(top, it); len(top) >= 2*listMost {
-			trim()
+		if it := (item{id, d.date}); d.date != "" && (q.Since == 0 || d.created > q.Since) && t.near(it) {
+			t.add(it)
 		}
 	}
-	x.facts.mu.RUnlock()
-	trim()
-	out := make([]rankedDoc, len(top))
-	for i, t := range top {
-		out[i].id = t.id
+	list := t.list()
+	out := make([]rankedDoc, len(list))
+	for i, it := range list {
+		out[i].id = it.id
 	}
 	return out
 }
