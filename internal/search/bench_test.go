@@ -100,20 +100,26 @@ func TestBench(t *testing.T) {
 		var r, f []float64
 		hits := 0
 		for i := 0; i < 7; i++ {
+			x.gen.Add(1) // nothing kept
 			s := time.Now()
 			m := q.match(nil, false)
-			ranked, _, err := x.rank(ctx, q, m, q.Filters.tagExpr())
+			found, err := x.scan(ctx, m, q.Filters.tagExpr(), true)
 			if err != nil {
 				t.Fatal(qs, err)
 			}
+			out, err := x.leftOut(ctx, q.without())
+			if err != nil {
+				t.Fatal(qs, err)
+			}
+			ok := x.wanted(q.Filters, out)
+			ranked, _ := x.rank(found, ok)
 			r = append(r, ms(s))
 			s = time.Now()
-			res := Result{Facets: map[string][]Facet{}}
-			if err := x.facets(ctx, &res, q, m, q.Filters.tagExpr()); err != nil {
-				t.Fatal(err)
-			}
+			ids := found.docs(ok)
+			x.facetsOf(ids)
+			total := len(ids)
 			f = append(f, ms(s))
-			hits = max(len(ranked), res.Total)
+			hits = max(len(ranked), total)
 		}
 		sort.Float64s(r)
 		sort.Float64s(f)

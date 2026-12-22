@@ -96,7 +96,11 @@ func (l *Library) counts(ctx context.Context, q string, args ...any) ([]Count, e
 
 // LawCounts counts readable documents by law, optionally since a date.
 func (l *Library) LawCounts(ctx context.Context, since string) ([]Count, error) {
-	return l.counts(ctx, `SELECT law, count(*) FROM documents WHERE hidden=0 AND state<>'skipped' AND date>=? AND date<=? GROUP BY law ORDER BY 2 DESC`, since, time.Now().AddDate(0, 0, 2).Format("2006-01-02"))
+	date := `date`
+	if since == "" {
+		date = `+date` // nearly all of them: read documents_counts, not the table by date
+	}
+	return l.counts(ctx, `SELECT law, count(*) FROM documents WHERE hidden=0 AND state<>'skipped' AND `+date+`>=? AND `+date+`<=? GROUP BY law ORDER BY 2 DESC`, since, time.Now().AddDate(0, 0, 2).Format("2006-01-02"))
 }
 
 // KindCounts counts a law's documents by kind.
@@ -113,7 +117,7 @@ type SectionCount struct {
 // Sections lists the provisions of an Act that documents cite, by number.
 func (l *Library) Sections(ctx context.Context, kind, act string) ([]SectionCount, error) {
 	rows, err := l.DB.Read().QueryContext(ctx, `SELECT CASE WHEN instr(norm,'(')>0 AND instr(norm,'(')<instr(norm,'@') THEN substr(norm,1,instr(norm,'(')-1) ELSE substr(norm,1,instr(norm,'@')-1) END AS num, count(DISTINCT document_id)
-		FROM refs WHERE kind=? AND norm LIKE ? GROUP BY num ORDER BY CAST(num AS INTEGER), num`, kind, "%@"+act)
+		FROM refs WHERE kind=? AND instr(norm,'@')>0 AND substr(norm,instr(norm,'@')+1)=? GROUP BY num ORDER BY CAST(num AS INTEGER), num`, kind, act)
 	if err != nil {
 		return nil, err
 	}

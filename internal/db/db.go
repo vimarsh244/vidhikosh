@@ -52,7 +52,7 @@ type DB struct {
 
 	schema fs.FS // migrations/*.sql
 
-	writeMu sync.Mutex
+	turn    turn
 	changes atomic.Int64 // committed write transactions since open
 	urgent  atomic.Int64 // unix nanos of the oldest unsynced urgent write, or 0
 }
@@ -158,12 +158,14 @@ var closedDB = func() *sql.DB {
 }()
 
 // Write runs fn in a transaction. Writers are serialised in-process, so a
-// transaction never waits on SQLite's own lock.
+// transaction never waits on SQLite's own lock. Everyone else waits meanwhile,
+// so fn must be quick: no network, and no query that reads a whole table.
 func (d *DB) Write(ctx context.Context, fn func(*sql.Tx) error) error {
 	return d.do(ctx, fn, false)
 }
 
-// WriteUrgent is Write for changes a person made and cannot redo.
+// WriteUrgent is Write for changes a person made and cannot redo. They go
+// before background work, and are copied to the bucket within seconds.
 func (d *DB) WriteUrgent(ctx context.Context, fn func(*sql.Tx) error) error {
 	return d.do(ctx, fn, true)
 }
@@ -179,8 +181,10 @@ func (d *DB) ExecUrgent(ctx context.Context, q string, args ...any) error {
 }
 
 func (d *DB) do(ctx context.Context, fn func(*sql.Tx) error, urgent bool) error {
-	d.writeMu.Lock()
-	defer d.writeMu.Unlock()
+	if err := d.turn.take(ctx, urgent); err != nil {
+		return err
+	}
+	defer d.turn.give()
 	d.mu.RLock()
 	h := d.h
 	d.mu.RUnlock()
@@ -211,8 +215,8 @@ func (d *DB) do(ctx context.Context, fn func(*sql.Tx) error, urgent bool) error 
 // Quiesce blocks new writes and waits for the current one, then returns.
 func (d *DB) Quiesce() {
 	d.writable.Store(false)
-	d.writeMu.Lock()
-	d.writeMu.Unlock() //nolint:staticcheck // waiting only
+	d.turn.take(context.Background(), true)
+	d.turn.give()
 }
 
 // Changes counts committed write transactions.

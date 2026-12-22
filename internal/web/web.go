@@ -47,6 +47,9 @@ type Server struct {
 	asset map[string]string // static path -> content hash
 	mux   *http.ServeMux
 	OAuth *oauth.Server
+	held  lately[map[string]holding]
+	byLaw lately[[]library.Count]
+	cited lately[[]library.SectionCount]
 }
 
 // New builds the handler.
@@ -415,7 +418,7 @@ func (s *Server) renderStatus(w http.ResponseWriter, r *http.Request, status int
 		s.fail(w, r, fmt.Errorf("no template %q", name))
 		return
 	}
-	if c, err := r.Cookie("vk_flash"); err == nil {
+	if c, err := r.Cookie("vk_flash"); err == nil && !ahead(r) {
 		http.SetCookie(w, &http.Cookie{Name: "vk_flash", Path: "/", MaxAge: -1})
 		// A page that answers a form directly says what it has to itself.
 		if v, err := url.QueryUnescape(c.Value); err == nil && r.Method != http.MethodPost {
@@ -435,6 +438,12 @@ func (s *Server) renderStatus(w http.ResponseWriter, r *http.Request, status int
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	w.Write(b.Bytes())
+}
+
+// ahead reports whether a page is fetched before anyone asked for it, as
+// app.js does while the pointer rests on a link.
+func ahead(r *http.Request) bool {
+	return strings.HasPrefix(r.Header.Get("Sec-Purpose"), "prefetch") || r.Header.Get("Purpose") == "prefetch"
 }
 
 // part writes one named template.

@@ -115,7 +115,7 @@ func (a *Service) news(ctx context.Context, s saved, channel string, syn map[str
 	}
 	now := a.Now()
 	q := search.FromValues(v)
-	q.Sort, q.Page, q.PerPage, q.Strict = "newest", 1, 200, true
+	q.Sort, q.Page, q.PerPage, q.Strict, q.Brief = "newest", 1, 200, true, true
 	q.Since = max(s.created, now.Add(-window).Unix())
 	if from := now.Add(-fresh).Format("2006-01-02"); q.Filters.From < from {
 		q.Filters.From = from

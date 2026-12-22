@@ -180,7 +180,12 @@ func (a *Auth) User(ctx context.Context, r *http.Request) *User {
 		return nil
 	}
 	if time.Now().Unix()-seen > 3600 && a.DB.Writable() {
-		a.DB.Exec(ctx, `UPDATE sessions SET last_seen=? WHERE token_hash=?`, time.Now().Unix(), h)
+		// The page does not wait for this.
+		go func() {
+			ctx, c := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer c()
+			a.DB.Exec(ctx, `UPDATE sessions SET last_seen=? WHERE token_hash=?`, time.Now().Unix(), h)
+		}()
 	}
 	if !uid.Valid {
 		if a.Cfg.AdminUsername == "" {
@@ -268,7 +273,8 @@ func (l *limiter) allow(key string, burst int, per time.Duration) bool {
 	return true
 }
 
-// Audit records an administrative action.
+// Audit records an administrative action. Someone is waiting for the page, so
+// it goes before background work.
 func (a *Auth) Audit(ctx context.Context, u *User, ip, action, detail string) {
 	who := "anonymous"
 	if u != nil {
@@ -277,7 +283,7 @@ func (a *Auth) Audit(ctx context.Context, u *User, ip, action, detail string) {
 			who += " (environment admin)"
 		}
 	}
-	a.DB.Exec(ctx, `INSERT INTO audit_log(at,actor,action,detail,ip) VALUES(?,?,?,?,?)`, time.Now().Unix(), who, action, trunc(detail, 2000), ip)
+	a.DB.ExecUrgent(ctx, `INSERT INTO audit_log(at,actor,action,detail,ip) VALUES(?,?,?,?,?)`, time.Now().Unix(), who, action, trunc(detail, 2000), ip)
 }
 
 // Profile is what a provider says about a person.

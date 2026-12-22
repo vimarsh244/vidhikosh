@@ -198,12 +198,20 @@ func (s *Settings) Duration(key string) time.Duration {
 	return d
 }
 
-// Location returns the site's time zone.
+var zones sync.Map // name -> *time.Location
+
+// Location returns the site's time zone. Pages ask for it once per date shown,
+// and LoadLocation reads a file, so each zone is read once.
 func (s *Settings) Location() *time.Location {
-	l, err := time.LoadLocation(s.Get("site.timezone"))
+	name := s.Get("site.timezone")
+	if l, ok := zones.Load(name); ok {
+		return l.(*time.Location)
+	}
+	l, err := time.LoadLocation(name)
 	if err != nil {
 		return time.FixedZone("IST", 5*3600+1800)
 	}
+	zones.Store(name, l)
 	return l
 }
 

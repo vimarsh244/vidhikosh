@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/klauspost/compress/zstd"
@@ -76,14 +77,21 @@ type Index struct {
 		LastSnap time.Time
 		LastErr  string
 	}
-	vec vectorCache
+	vec   vectorCache
+	facts facts
+	// changed is what the open transaction does to facts, guarded by wmu.
+	changed map[int64]fact
+	// gen counts committed changes, so what is kept is never out of date.
+	gen   atomic.Int64
+	kept  kept // answers
+	scans kept // sized by their rows, at 16 bytes each
 }
 
 // New builds an index rooted at dir.
 func New(dir string, lib *library.Library, store storage.Store, log *slog.Logger) *Index {
 	enc, _ := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedDefault), zstd.WithEncoderConcurrency(1))
 	dec, _ := zstd.NewReader(nil, zstd.WithDecoderConcurrency(2), zstd.WithDecoderMaxMemory(256<<20))
-	return &Index{Dir: dir, Lib: lib, Store: store, Log: log, wake: make(chan struct{}, 1), enc: enc, dec: dec}
+	return &Index{Dir: dir, Lib: lib, Store: store, Log: log, wake: make(chan struct{}, 1), enc: enc, dec: dec, kept: kept{most: 128}, scans: kept{most: 2 << 20}}
 }
 
 func open(path string, ro bool) (*sql.DB, error) {
@@ -158,10 +166,16 @@ func (x *Index) use(p string) error {
 	if err != nil {
 		return err
 	}
+	all, err := loadFacts(r)
+	if err != nil {
+		return err
+	}
+	x.facts.replace(all)
 	x.mu.Lock()
 	or, ow := x.r, x.w
 	x.r, x.w, x.path = r, w, p
 	x.mu.Unlock()
+	x.gen.Add(1)
 	x.vec.reset()
 	if or != nil {
 		time.AfterFunc(20*time.Second, func() { or.Close(); ow.Close() })
@@ -200,10 +214,16 @@ func (x *Index) write(ctx context.Context, fn func(*sql.Tx) error) error {
 		return err
 	}
 	defer tx.Rollback()
+	x.changed = map[int64]fact{}
 	if err := fn(tx); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	x.facts.apply(x.changed)
+	x.gen.Add(1)
+	return nil
 }
 
 // Wake prompts the index to look for changes.
@@ -451,6 +471,7 @@ func (x *Index) Put(ctx context.Context, id int64) error {
 		if err := remove(ctx, tx, id); err != nil {
 			return err
 		}
+		x.changed[id] = fact{}
 		if gone {
 			_, err := tx.ExecContext(ctx, `DELETE FROM embeddings WHERE id BETWEEN ? AND ?`, id<<pageBits, id<<pageBits|(1<<pageBits-1))
 			return err
@@ -491,6 +512,7 @@ func (x *Index) insert(ctx context.Context, tx *sql.Tx, d library.Document, j li
 		d.ID, d.Title, d.Number, d.Kind, d.Law, d.Authority, j.Court, j.Bench, j.Outcome, d.Date, year, d.Language, d.Source, strings.Join(srcs, " "), d.Pages, d.CreatedAt.Unix()); err != nil {
 		return err
 	}
+	x.changed[d.ID] = fact{true, d.Law, d.Kind, j.Court, j.Bench, j.Outcome, year, d.Language, d.Authority, strings.Join(srcs, " "), d.Date, d.CreatedAt.Unix()}
 	num := d.Number + " " + d.Meta["gazette_id"] + " " + j.CaseNumber
 	if _, err := tx.ExecContext(ctx, `INSERT INTO title_fts(rowid,title,number,summary,tags) VALUES(?,?,?,?,?)`, d.ID, d.Title, num,
 		d.Summary+" "+d.Authority+" "+d.Department+" "+j.Petitioner+" "+j.Respondent, tg); err != nil {
