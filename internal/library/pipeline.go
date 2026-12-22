@@ -757,10 +757,20 @@ func mergeRefs(in []refs.Ref) []refs.Ref {
 	return out
 }
 
+const linkable = `('notification','circular','instruction','order','gsr','so','case','gazette')`
+
+// linkEarlier points citations of document ?1, made before we had it, at it.
+// It starts from the document's own few numbers. Starting from the citations
+// reads every one we hold, which takes the only write lock for many seconds
+// and makes sign-in and every button wait. CROSS JOIN fixes that order.
+const linkEarlier = `UPDATE refs SET target_id=?1 WHERE id IN (
+	SELECT r.id FROM refs o CROSS JOIN refs r ON r.norm=o.norm AND r.kind=o.kind
+	WHERE o.document_id=?1 AND o.own=1 AND r.own=0 AND r.target_id IS NULL AND r.document_id<>?1
+	AND (r.law='' OR o.law=r.law OR instr(r.norm,':')>0) AND r.kind IN ` + linkable + `)`
+
 // linkRefs resolves citations to documents we hold, in both directions, and
 // records the relation each citation expresses.
 func linkRefs(ctx context.Context, tx *sql.Tx, id int64, rel map[string]string) error {
-	linkable := `('notification','circular','instruction','order','gsr','so','case','gazette')`
 	// What this document cites. A bare number must be unambiguous.
 	if _, err := tx.ExecContext(ctx, `UPDATE refs SET target_id=(
 			SELECT o.document_id FROM refs o JOIN documents d ON d.id=o.document_id WHERE o.kind=refs.kind AND o.norm=refs.norm AND o.own=1 AND o.document_id<>refs.document_id
@@ -770,9 +780,7 @@ func linkRefs(ctx context.Context, tx *sql.Tx, id int64, rel map[string]string) 
 		return err
 	}
 	// Documents that cited this one before we had it.
-	if _, err := tx.ExecContext(ctx, `UPDATE refs SET target_id=?1 WHERE own=0 AND target_id IS NULL AND document_id<>?1 AND EXISTS(
-			SELECT 1 FROM refs o WHERE o.document_id=?1 AND o.own=1 AND o.kind=refs.kind AND o.norm=refs.norm AND (refs.law='' OR o.law=refs.law OR instr(refs.norm,':')>0))
-		AND kind IN `+linkable, id); err != nil {
+	if _, err := tx.ExecContext(ctx, linkEarlier, id); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM relations WHERE from_id=? AND origin='auto'`, id); err != nil {
