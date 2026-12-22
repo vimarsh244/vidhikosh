@@ -583,6 +583,61 @@ func (x *site) addDocument(title, body string) int64 {
 	return 0
 }
 
+// Every filter, order and page link must keep the search it was made from.
+func TestSearchLinks(t *testing.T) {
+	x := newSite(t)
+	x.user("asha@firm.example", "reader")
+	x.addDocument("Clarification on refund", "This circular clarifies the refund of input tax credit.")
+	_, body := x.get("/search?q=refund&sort=newest")
+	for _, want := range []string{`<input type="hidden" name="q" value="refund">`, `<select name="law"`, `<option value="gst" >GST (1)</option>`, `<option value="newest" selected>`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the filters lack %s", want)
+		}
+	}
+	if _, body = x.get("/search?law=gst&q=refund"); !strings.Contains(body, "Clarification on refund") || !strings.Contains(body, `<option value="gst" selected>`) {
+		t.Error("the filtered search lost the document or the filter")
+	}
+}
+
+// Save and notes answer the page's script with one part, and a plain form with
+// the document it came from.
+func TestParts(t *testing.T) {
+	x := newSite(t)
+	x.user("asha@firm.example", "reader")
+	id := x.addDocument("Clarification on refund", "This circular clarifies the refund of input tax credit.")
+	post := func(path, form string, part bool) (int, string, string) {
+		r, _ := http.NewRequest("POST", x.srv.URL+path, strings.NewReader(form))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if part {
+			r.Header.Set("X-Part", "1")
+		}
+		res, err := x.c.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		if to := res.Header.Get("Location"); to != "" {
+			_, page := x.get(to)
+			return res.StatusCode, page, to
+		}
+		return res.StatusCode, string(b), path
+	}
+	doc := fmt.Sprintf("/d/%d", id)
+	if code, body, _ := post(doc+"/bookmark", "", true); code != 200 || strings.Contains(body, "<html") || !strings.Contains(body, ">Saved<") {
+		t.Errorf("saving gave %d %q", code, body)
+	}
+	if _, body, at := post(doc+"/bookmark", "", false); !strings.HasPrefix(at, doc) || !strings.Contains(body, "<html") || !strings.Contains(body, ">Save<") {
+		t.Errorf("a plain save ended at %s", at)
+	}
+	if code, body, _ := post(doc+"/notes", "body=Check+the+rate&page=1", true); code != 200 || strings.Contains(body, "<html") || !strings.Contains(body, "Check the rate") {
+		t.Errorf("a note gave %d %q", code, body)
+	}
+	if _, body, at := post(doc+"/notes", "body=Second+note", false); !strings.HasPrefix(at, doc) || !strings.Contains(body, "Second note") || !strings.Contains(body, "Check the rate") {
+		t.Errorf("a plain note ended at %s", at)
+	}
+}
+
 type bearer struct{ tok string }
 
 func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -720,14 +775,14 @@ func TestNoticesNeedSecondFactor(t *testing.T) {
 		}
 	}
 	_, body := x.get("/notices/verify?next=/notices/clients")
-	key := regexp.MustCompile(`<code>([A-Z2-7]{32})</code>`).FindStringSubmatch(body)
+	key := regexp.MustCompile(`<p class="mono key">((?:<span>[A-Z2-7]{4}</span>){8})</p>`).FindStringSubmatch(body)
 	if key == nil || !strings.Contains(body, `src="data:image/png;base64,`) {
 		t.Fatal("no key or QR code to set up")
 	}
 	if r, _ := x.post("/notices/verify", url.Values{"code": {"123456"}}); r.StatusCode != 303 || !strings.Contains(r.Header.Get("Location"), "verify") {
 		t.Fatal("wrong code let in")
 	}
-	r, body := x.post("/notices/verify", url.Values{"code": {notices.CodeNow(key[1])}, "next": {"/notices/clients"}})
+	r, body := x.post("/notices/verify", url.Values{"code": {notices.CodeNow(regexp.MustCompile(`</?span>`).ReplaceAllString(key[1], ""))}, "next": {"/notices/clients"}})
 	if r.StatusCode != 200 || !strings.Contains(body, "Recovery codes") {
 		t.Fatalf("right code: %d", r.StatusCode)
 	}
@@ -757,8 +812,8 @@ func TestNoticesNeedSecondFactor(t *testing.T) {
 	x.c = x.browser()
 	x.user("ravi@firm.example", "admin")
 	_, body = x.get("/notices/verify")
-	key = regexp.MustCompile(`<code>([A-Z2-7]{32})</code>`).FindStringSubmatch(body)
-	x.post("/notices/verify", url.Values{"code": {notices.CodeNow(key[1])}})
+	key = regexp.MustCompile(`<p class="mono key">((?:<span>[A-Z2-7]{4}</span>){8})</p>`).FindStringSubmatch(body)
+	x.post("/notices/verify", url.Values{"code": {notices.CodeNow(regexp.MustCompile(`</?span>`).ReplaceAllString(key[1], ""))}})
 	for _, p := range []string{to, npage} {
 		if r, body := x.get(p); r.StatusCode != 404 || strings.Contains(body, "Zephyr") {
 			t.Fatalf("%s: %d for someone without access", p, r.StatusCode)

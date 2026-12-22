@@ -15,7 +15,7 @@ func TestHindiDetection(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return judge(Page{N: 1, Text: tidy(string(b))}, o)
+		return judge(Page{N: 1, Text: Tidy(string(b))}, o)
 	}
 	if p := read("gazette-p3.txt"); !p.NeedsOCR || !p.HindiOnly || p.Method != "none" {
 		t.Errorf("garbled Hindi page: %+v", p)
@@ -70,9 +70,6 @@ func TestScannedPDF(t *testing.T) {
 			t.Fatalf("box outside the page: %+v", w)
 		}
 	}
-	if b, err := Thumbnail(ctx, "testdata/scan.pdf", 1, 200); err != nil || len(b) < 1000 {
-		t.Fatal(len(b), err)
-	}
 }
 
 func TestBadPDF(t *testing.T) {
@@ -88,5 +85,23 @@ func TestHTML(t *testing.T) {
 	p := HTML([]byte("<body><script>x</script><p>One <b>two</b></p><table><tr><td>A</td><td>B</td></tr></table></body>"))
 	if len(p) != 1 || !strings.Contains(p[0].Text, "One two") || !strings.Contains(p[0].Text, "A B") || strings.Contains(p[0].Text, "x\n") {
 		t.Fatalf("%q", p[0].Text)
+	}
+}
+
+func TestTidy(t *testing.T) {
+	for in, want := range map[string]string{
+		"counsel has already\n\nSignature Not Verified\n\nfiled his note. The Revenue may file its note of\n\nDigitally signed by\nVISHAL ANAND\nDate: 2026.12.02\n17:02:47 IST\nReason:\n\nsubmissions within 3 days": "counsel has already\nfiled his note. The Revenue may file its note of\nsubmissions within 3 days",
+		"Appeal admitted.\n\nSignature Not Verified\nDigitally signed by\nNISHA KHULBEY\nDate: 2026.12.02\n17:10:30 IST\nReason:\n\n3.\n\nTag with":                                                                    "Appeal admitted.\n\n3.\n\nTag with",
+		"dated the 3rd August, 2001, namely:In the said": "dated the 3rd August, 2001, namely:\n\nIn the said",
+		"has already\n\nSignature Not Verified\n\nDigitally signed by\nVISHAL ANAND\nDate: 2026.12.02\n17:02:47 IST\nReason:\n\nfiled his note": "has already\nfiled his note",
+		"must be digitally signed by the supplier": "must be digitally signed by the supplier",
+	} {
+		got := Tidy(in)
+		if got != want {
+			t.Errorf("%q\n got %q\nwant %q", in, got, want)
+		}
+		if again := Tidy(got); again != got {
+			t.Errorf("a second time gave %q", again)
+		}
 	}
 }

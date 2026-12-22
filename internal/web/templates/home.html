@@ -1,12 +1,8 @@
-{{define "bodyclass"}}homepage{{end}}
-{{define "main"}}{{with .Data}}
-{{if .Setup}}<section class="card setup"><h1>Set up your library</h1><ol><li><a href="/admin/check">Check that this server can reach each source</a></li><li><a href="/admin/sources">Turn on the sources you want</a></li><li><a href="/admin/login">Add a way for people to sign in</a></li><li><a href="/admin/storage">Confirm the bucket is syncing</a></li></ol></section>{{end}}
-<div class="home">
-<section class="feed">
-{{range .Days}}<section class="day"><h2><time datetime="{{.Date}}">{{dayname .Date}} <span>{{daydate .Date}}</span></time></h2>{{range .ByLaw}}<section class="bylaw"><h3><a href="/laws/{{.Law}}">{{lawShort .Law}}</a></h3><ul class="rows">{{range .Docs}}{{template "doc-row" .}}{{end}}</ul></section>{{end}}</section>{{else}}{{if not .Setup}}<div class="empty"><h2>Nothing here yet</h2><p>Documents appear once sources are turned on.</p></div>{{end}}{{end}}
-</section>
-<aside class="rail">
-{{if .Due}}<section><h2>Due soon</h2><ul class="due">{{range .Due}}<li><time datetime="{{.On}}">{{day .On}}</time><span>{{.Title}}</span></li>{{end}}</ul><p><a href="/calendar">All due dates</a></p></section>{{end}}
-{{if .Week}}<section><h2>New this week</h2><ul class="bars">{{range .Week}}<li><a href="/laws/{{.Key}}"><span>{{lawShort .Key}}</span><b>{{.N}}</b></a></li>{{end}}</ul></section>{{end}}
-{{range .Saved}}{{if .Docs}}<section><h2><a href="{{.URL}}">{{.Name}}</a></h2><ul class="mini">{{range .Docs}}<li><a href="{{.URL}}">{{.Title}}</a><time>{{date .Date}}</time></li>{{end}}</ul></section>{{end}}{{end}}
-</aside></div>{{end}}{{end}}
+{{define "name"}}Today{{end}}{{define "note"}}{{.Data.Date}}{{end}}
+{{define "main"}}{{with .Data}}<h1 class="vh">Today</h1>{{template "look" $}}
+{{if .Setup}}<h2>Set up your library</h2><ol><li class="r one"><a href="/admin/check">Check that this server can reach each source</a></li><li class="r one"><a href="/admin/sources">Turn on the sources you want</a></li><li class="r one"><a href="/admin/login">Add a way for people to sign in</a></li><li class="r one"><a href="/admin/storage">Confirm that everything is copied to the bucket</a></li></ol>{{end}}
+<div class="cols"><div>{{if .Ahead}}<h2>Due next</h2><ul>{{range .Ahead}}{{$w := when .Date}}<li class="day"><b {{if $w.Near}}class="near"{{end}}>{{.Day}}</b><div>{{$m := .M}}{{range .Items}}<a class="no" href="/calendar?m={{$m}}#due-{{.ID}}">{{.Title}}</a>{{end}}<small>{{.Weekday}}, {{$w.Far}}{{if .More}}, and {{.More}} more{{end}}</small></div></li>{{end}}</ul>{{end}}
+{{if or .Gone .Fresh}}<h2>Since you last looked</h2><ul>{{range .Gone}}<li class="r pg"><i class="sw {{paper .Kind}}"></i><div><a href="{{.URL}}">{{first .Number .Title}}, which you saved</a><small>{{.Relation}}</small></div><span class="f">{{short .Date}}</span></li>{{end}}{{range .Fresh}}<li class="r pg"><i class="sw white"></i><div><a href="{{.URL}}&amp;sort=newest">{{.New}}{{if gt .New 3}} or more{{end}} new {{plural .New "result" "results"}} for {{.Name}}</a><small>A search you saved</small></div><span class="f">This week</span></li>{{end}}</ul>{{end}}
+<section data-recent hidden><h2>You were reading</h2><ul></ul></section></div>
+<div>{{range .Days}}<h2>{{if eq (dayname .Date) "Today"}}Came in today{{else}}{{day .Date}}{{end}}</h2><ul>{{range .Docs}}{{template "pg" (dict "D" . "Side" .LawShort)}}{{end}}</ul>{{if .Lists}}<details class="lists" {{if not .Docs}}open{{end}}><summary>{{len .Lists}} pronouncement {{plural (len .Lists) "list" "lists"}}</summary><ul>{{range .Lists}}{{template "pg" (dict "D" . "Side" .LawShort)}}{{end}}</ul></details>{{end}}{{else}}{{if not .Setup}}<h2>Nothing here yet</h2><p class="f">Documents appear once sources are turned on.</p>{{end}}{{end}}
+{{if .Week}}<p class="more mt"><a href="/search?from={{.From}}&amp;sort=newest">{{num .Week}} {{plural .Week "document" "documents"}} came in this week</a></p>{{else if .Total}}<p class="more mt"><a href="/search?from=2000-01-01&amp;sort=newest">All {{num .Total}} documents, newest first</a></p>{{end}}</div></div>{{end}}{{end}}

@@ -162,7 +162,7 @@ func English(s string) string {
 		b.WriteString(line)
 		b.WriteByte('\n')
 	}
-	return tidy(b.String())
+	return Tidy(b.String())
 }
 
 // brokenDevanagari spots sequences Hindi spelling cannot produce: a vowel sign

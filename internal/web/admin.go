@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -47,7 +48,7 @@ func (s *Server) adminRoutes() {
 	m.HandleFunc("POST /admin/mcp", s.admin(s.adminMCPAct))
 	m.HandleFunc("GET /admin/storage", s.admin(s.adminStorage))
 	m.HandleFunc("POST /admin/storage", s.admin(s.adminStorageAct))
-	m.HandleFunc("GET /admin/alerts", s.admin(s.adminGroup("alerts", "Mail and alerts", "alerts", "inbox", "agent")))
+	m.HandleFunc("GET /admin/alerts", s.admin(s.adminGroup("alerts", "Mail and alerts", "alerts", "inbox")))
 	m.HandleFunc("GET /admin/general", s.admin(s.adminGroup("general", "General", "general", "fetch")))
 	m.HandleFunc("GET /admin/embeddings", s.admin(s.adminEmbed))
 	m.HandleFunc("GET /admin/system", s.admin(s.adminSystem))
@@ -95,7 +96,7 @@ func (s *Server) adminPage(w http.ResponseWriter, r *http.Request, tpl, title, t
 
 func (s *Server) adminGroup(tab, title string, groups ...string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		s.adminPage(w, r, "admin_group", title, tab, map[string]any{"Groups": s.group(groups...), "Agent": tab == "alerts", "AgentSeen": s.App.Relay.Seen(), "AgentOn": s.App.Settings.Bool("agent.enabled"), "MailErr": s.App.Settings.State(r.Context(), "mail.error")})
+		s.adminPage(w, r, "admin_group", title, tab, map[string]any{"Groups": s.group(groups...), "Mail": tab == "alerts", "MailOn": s.App.Settings.Get("smtp.host") != "", "MailErr": s.App.Settings.State(r.Context(), "mail.error")})
 	}
 }
 
@@ -229,7 +230,19 @@ func (s *Server) adminSources(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.adminPage(w, r, "admin_sources", "Sources", "sources", map[string]any{"Sources": views})
+	g := map[string]any{}
+	add := func(k string, v sourceView) { x, _ := g[k].([]sourceView); g[k] = append(x, v) }
+	for _, v := range views {
+		switch {
+		case !v.Enabled:
+			add("Off", v)
+		case v.Alarm != "" || v.LastError != "":
+			add("Trouble", v)
+		default:
+			add("Fine", v)
+		}
+	}
+	s.adminPage(w, r, "admin_sources", "Sources", "sources", g)
 }
 
 func (s *Server) adminSource(w http.ResponseWriter, r *http.Request) {
@@ -273,15 +286,23 @@ func (s *Server) adminSource(w http.ResponseWriter, r *http.Request) {
 		Date string
 		N    int
 	}
-	var days []day
+	found := map[string]int{}
 	most := 1
 	for per.Next() {
 		var d day
 		per.Scan(&d.Date, &d.N)
-		days = append(days, d)
+		found[d.Date] = d.N
 		most = max(most, d.N)
 	}
 	per.Close()
+	var days []day
+	if len(found) > 1 { // one day says nothing about the others
+		now := time.Now().In(s.App.Settings.Location())
+		for i := 29; i >= 0; i-- {
+			d := now.AddDate(0, 0, -i).Format("2006-01-02")
+			days = append(days, day{d, found[d]})
+		}
+	}
 	var failed []jobRow
 	failed, _ = s.jobRows(ctx, `kind='fetch' AND state='failed' AND key LIKE ?`, row.Key+"|%")
 	s.adminPage(w, r, "admin_source", row.Name, "sources", map[string]any{"Options": s.App.Runner.Info(row).Options, "S": views[0], "Info": s.App.Runner.Info(row), "Runs": runs, "Days": days, "Most": most, "CanBackfill": s.App.Runner.CanBackfill(row), "Failed": failed,
@@ -488,9 +509,12 @@ func (s *Server) adminOCR(w http.ResponseWriter, r *http.Request) {
 	failed, _ := s.jobRows(ctx, `kind='ocr' AND state='failed'`)
 	var langs []string
 	for l := range reader.Languages() {
-		langs = append(langs, l)
+		if n := map[string]string{"eng": "English", "hin": "Hindi"}[l]; n != "" {
+			langs = append(langs, n)
+		}
 	}
-	s.adminPage(w, r, "admin_ocr", "OCR", "ocr", map[string]any{"Groups": s.group("ocr"), "Low": lows, "Left": left, "Done": done, "Avg": avg.Float64, "Queued": queued, "Running": running, "Failed": failed, "Langs": langs, "Slots": s.App.Lib.OCRSlots})
+	sort.Strings(langs)
+	s.adminPage(w, r, "admin_ocr", "Reading scans", "ocr", map[string]any{"Groups": s.group("ocr"), "Low": lows, "Left": left, "Done": done, "Avg": avg.Float64, "Queued": queued, "Running": running, "Failed": failed, "Langs": langs, "Slots": s.App.Lib.OCRSlots})
 }
 
 func (s *Server) adminOCRAct(w http.ResponseWriter, r *http.Request) {
@@ -819,7 +843,7 @@ func (s *Server) adminMCP(w http.ResponseWriter, r *http.Request) {
 		newSecret, _ = s.Auth.Box.Open(c.Value, "newtoken")
 		http.SetCookie(w, &http.Cookie{Name: "vk_newtoken", Path: "/admin/mcp", MaxAge: -1})
 	}
-	s.adminPage(w, r, "admin_mcp", "MCP", "mcp", map[string]any{"Groups": s.group("mcp"), "Grants": grants, "Clients": cs, "URL": s.App.Cfg.BaseURL + "/mcp", "New": newSecret})
+	s.adminPage(w, r, "admin_mcp", "AI apps", "mcp", map[string]any{"Groups": s.group("mcp"), "Grants": grants, "Clients": cs, "URL": s.App.Cfg.BaseURL + "/mcp", "New": newSecret})
 }
 
 func (s *Server) adminMCPAct(w http.ResponseWriter, r *http.Request) {
@@ -901,7 +925,7 @@ func (s *Server) adminEmbed(w http.ResponseWriter, r *http.Request) {
 	s.App.DB.Read().QueryRowContext(ctx, `SELECT sum(words) FROM pages`).Scan(&words)
 	price, _ := strconv.ParseFloat(s.App.Settings.Get("embed.price"), 64)
 	tokens := float64(words.Int64) * 1.4
-	s.adminPage(w, r, "admin_embed", "Embeddings", "embeddings", map[string]any{"Groups": s.group("embed"), "Index": st, "Tokens": int64(tokens), "Cost": fmt.Sprintf("%.2f", tokens/1e6*price), "Status": s.App.Index.EmbedStatus()})
+	s.adminPage(w, r, "admin_embed", "Search by meaning", "embeddings", map[string]any{"Groups": s.group("embed"), "Index": st, "Tokens": int64(tokens), "Cost": fmt.Sprintf("%.2f", tokens/1e6*price), "Status": s.App.Index.EmbedStatus()})
 }
 
 type jobRow struct {
@@ -931,6 +955,27 @@ func (s *Server) jobRows(ctx context.Context, where string, args ...any) ([]jobR
 	return out, rows.Err()
 }
 
+// nameJobs says what each job is about: a source, or a document.
+func (s *Server) nameJobs(r *http.Request, js []jobRow) {
+	names := s.sourceNames(r)
+	for i, j := range js {
+		key, rest, _ := strings.Cut(j.Key, "|")
+		if n := names[key]; n != "" {
+			js[i].Key = strings.TrimSuffix(n+", "+rest, ", ")
+			continue
+		}
+		sha, page, _ := strings.Cut(j.Key, ":")
+		var title string
+		s.App.DB.Read().QueryRowContext(r.Context(), `SELECT title FROM documents WHERE id=(SELECT document_id FROM document_files WHERE sha256=? LIMIT 1) OR (?='parse' AND id=CAST(? AS INTEGER)) LIMIT 1`, sha, j.Kind, j.Key).Scan(&title)
+		if title != "" {
+			js[i].Key = title
+			if page != "" {
+				js[i].Key += ", page " + page
+			}
+		}
+	}
+}
+
 func (s *Server) adminSystem(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	type kc struct {
@@ -951,6 +996,8 @@ func (s *Server) adminSystem(w http.ResponseWriter, r *http.Request) {
 	rows.Close()
 	failed, _ := s.jobRows(ctx, `state='failed'`)
 	running, _ := s.jobRows(ctx, `state='running'`)
+	s.nameJobs(r, running)
+	s.nameJobs(r, failed)
 	type al struct {
 		At                        time.Time
 		Actor, Action, Detail, IP string
@@ -971,7 +1018,7 @@ func (s *Server) adminSystem(w http.ResponseWriter, r *http.Request) {
 	rows.Close()
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
-	s.adminPage(w, r, "admin_system", "System", "system", map[string]any{"Kinds": kinds, "Failed": failed, "Running": running, "Audit": audit, "Go": runtime.Version(), "Mem": int64(ms.Sys), "Up": time.Since(s.App.Started).Round(time.Second), "Cfg": s.App.Cfg, "Groups": s.group("notices")})
+	s.adminPage(w, r, "admin_system", "System", "system", map[string]any{"Kinds": kinds, "Failed": failed, "Running": running, "Audit": audit, "Go": runtime.Version(), "Mem": int64(ms.Sys), "Up": time.Since(s.App.Started).Round(time.Second), "Cfg": s.App.Cfg, "Groups": s.group("notices", "agent"), "AgentSeen": s.App.Relay.Seen(), "AgentOn": s.App.Settings.Bool("agent.enabled")})
 }
 
 func (s *Server) adminSystemAct(w http.ResponseWriter, r *http.Request) {

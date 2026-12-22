@@ -1007,6 +1007,18 @@ type Suggestion struct {
 	Label, Sub, URL string
 }
 
+// under is the line beneath a suggestion: subject, number and date.
+func under(d library.Document) string {
+	out := []string{d.LawShort()}
+	if d.Number != "" {
+		out = append(out, d.Number)
+	}
+	if t, err := time.Parse("2006-01-02", d.Date); err == nil {
+		out = append(out, t.Format("2 Jan 2006"))
+	}
+	return strings.Join(out, ", ")
+}
+
 // Suggest completes what is being typed.
 func (x *Index) Suggest(ctx context.Context, text string) ([]Suggestion, error) {
 	text = model.Clean(text)
@@ -1025,7 +1037,7 @@ func (x *Index) Suggest(ctx context.Context, text string) ([]Suggestion, error) 
 			break
 		}
 		seen[h.Doc.ID] = true
-		out = append(out, Suggestion{h.Doc.Title, strings.TrimSpace(h.Doc.Number + "  " + h.Doc.Date), h.Doc.URL()})
+		out = append(out, Suggestion{h.Doc.Title, under(h.Doc), h.Doc.URL()})
 	}
 	q.Prefix = true
 	if m := q.match(nil, false); m != "" {
@@ -1050,7 +1062,7 @@ func (x *Index) Suggest(ctx context.Context, text string) ([]Suggestion, error) 
 			if len(out) >= 8 {
 				break
 			}
-			out = append(out, Suggestion{d.Title, strings.TrimSpace(strings.Join([]string{d.Number, d.Date, d.LawShort()}, "  ")), d.URL()})
+			out = append(out, Suggestion{d.Title, under(d), d.URL()})
 		}
 	}
 	return out, nil

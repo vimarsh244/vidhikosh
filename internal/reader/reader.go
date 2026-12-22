@@ -142,7 +142,7 @@ func PDF(ctx context.Context, path string, o Options) ([]Page, error) {
 	for i := range pages {
 		var t string
 		if i < len(parts) {
-			t = tidy(parts[i])
+			t = Tidy(parts[i])
 		}
 		pages[i] = judge(Page{N: i + 1, Text: t}, o)
 	}
@@ -180,11 +180,41 @@ func judge(p Page, o Options) Page {
 var blankLines = regexp.MustCompile(`\n{3,}`)
 var trailing = regexp.MustCompile(`[ \t]+\n`)
 
-func tidy(s string) string {
+// A court's signature stamp lands in the middle of the text it covers. Its two
+// halves can even have a line of the order between them.
+var stamp = regexp.MustCompile(`(?im)^[ \t]*Signature Not Verified[ \t]*$|^[ \t]*Digitally signed by[^\n]*\n+(?:[^\n]*\n+){0,2}?[ \t]*Date:[^\n]*(?:\n+[^\n]*\d\d:\d\d:\d\d[^\n]*)?(?:\n+[ \t]*Reason:[^\n]*)?`)
+
+// "namely:-" at the end of a line loses its dash and its line break.
+var namely = regexp.MustCompile(`\b(namely)[ \t]*:[ \t]*([A-Z"“])`)
+
+func unstamp(s string) string {
+	at := stamp.FindAllStringIndex(s, -1)
+	if at == nil {
+		return s
+	}
+	const space = " \t\n"
+	out, last := "", 0
+	for _, m := range at {
+		out = strings.TrimRight(out+s[last:m[0]], space)
+		rest := strings.TrimLeft(s[m[1]:], space)
+		last = len(s) - len(rest)
+		// A sentence the stamp cut in two runs on.
+		if rest != "" && rest[0] >= 'a' && rest[0] <= 'z' {
+			out += "\n"
+		} else {
+			out += "\n\n"
+		}
+	}
+	return out + s[last:]
+}
+
+// Tidy cleans text read from a file. It can be used on its own result.
+func Tidy(s string) string {
 	s = strings.ToValidUTF8(s, "")
 	s = strings.ReplaceAll(s, "\x00", "")
 	s = strings.ReplaceAll(s, "­", "")
 	s = trailing.ReplaceAllString(s, "\n")
+	s = namely.ReplaceAllString(unstamp(s), "$1:\n\n$2")
 	s = blankLines.ReplaceAllString(s, "\n\n")
 	return strings.TrimSpace(s)
 }
@@ -204,7 +234,7 @@ func HTML(b []byte) []Page {
 	for _, n := range root.Nodes {
 		flow(&sb, n)
 	}
-	t := tidy(spaceRuns.ReplaceAllString(sb.String(), " "))
+	t := Tidy(spaceRuns.ReplaceAllString(sb.String(), " "))
 	q := Assess(t)
 	p := Page{N: 1, Text: t, Method: "text", Confidence: 1, Quality: q.Score, Language: q.Language}
 	if t == "" {
@@ -288,7 +318,7 @@ func DOCX(b []byte) ([]Page, error) {
 				}
 			}
 		}
-		t := tidy(sb.String())
+		t := Tidy(sb.String())
 		q := Assess(t)
 		return []Page{{N: 1, Text: t, Method: "text", Confidence: 1, Quality: q.Score, Language: q.Language}}, nil
 	}
@@ -301,7 +331,7 @@ func DOC(ctx context.Context, path string) ([]Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	t := tidy(string(b))
+	t := Tidy(string(b))
 	q := Assess(t)
 	return []Page{{N: 1, Text: t, Method: "text", Confidence: 1, Quality: q.Score, Language: q.Language}}, nil
 }
@@ -407,7 +437,7 @@ func parseTSV(s string, page int) Page {
 		r := func(x float64) float64 { return float64(int(x*10000+0.5)) / 10000 }
 		p.Words = append(p.Words, Word{T: w, C: conf, B: [4]float64{r(num(6) / pw), r(num(7) / ph), r(num(8) / pw), r(num(9) / ph)}})
 	}
-	p.Text = tidy(sb.String())
+	p.Text = Tidy(sb.String())
 	if len(p.Words) > 0 {
 		p.Confidence = sum / float64(len(p.Words)) / 100
 	} else {
@@ -416,19 +446,4 @@ func parseTSV(s string, page int) Page {
 	q := Assess(p.Text)
 	p.Quality, p.Language = q.Score, q.Language
 	return p
-}
-
-// Thumbnail renders page 1 as a small PNG.
-func Thumbnail(ctx context.Context, path string, page, width int) ([]byte, error) {
-	dir, err := os.MkdirTemp("", "vk-thumb-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(dir)
-	n := strconv.Itoa(page)
-	out := filepath.Join(dir, "t")
-	if _, err := run(ctx, time.Minute, 1<<20, "pdftoppm", "-f", n, "-l", n, "-scale-to-x", strconv.Itoa(width), "-scale-to-y", "-1", "-jpeg", "-singlefile", path, out); err != nil {
-		return nil, err
-	}
-	return os.ReadFile(out + ".jpg")
 }

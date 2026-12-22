@@ -1,6 +1,13 @@
 package web
 
-import "strings"
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/vimarsh244/vidhikosh/internal/reader"
+)
 
 // DiffRow is one aligned line of a comparison.
 type DiffRow struct {
@@ -67,13 +74,74 @@ func Diff(a, b string) DiffResult {
 
 func paras(s string) []string {
 	var out []string
+	s = reTable.ReplaceAllString(reader.Tidy(s), "\n\n$1\n\n")
 	for _, p := range strings.Split(s, "\n\n") {
-		if p = strings.Join(strings.Fields(p), " "); p != "" {
+		if p = reStuck.ReplaceAllString(strings.Join(strings.Fields(p), " "), "$1 $2"); p != "" {
 			out = append(out, p)
 		}
 	}
+	out = tableRows(out)
 	if len(out) > 4000 {
 		out = out[:4000]
+	}
+	return out
+}
+
+// reStuck is a colon that lost the space after it.
+var reStuck = regexp.MustCompile(`([a-z][:;])([A-Z"“])`)
+
+// reTable is the name of a table on a line of its own.
+var reTable = regexp.MustCompile(`(?m)\n*^[ \t]*(["“]?TABLE[ -]*[0-9IVX]+)[ \t]*$\n*`)
+
+// reSerial is the first cell of a table's heading.
+var reSerial = regexp.MustCompile(`(?i)^s[rl]?\.? *no\.?$`)
+
+// tableRows puts the cells of a numbered table back into rows. A PDF gives
+// each cell as a paragraph, so a row is a serial number, then short pieces
+// until the next number.
+func tableRows(ps []string) []string {
+	var out []string
+	for i := 0; i < len(ps); {
+		next := func(at, n int) int { // where row n+1 starts, or 0
+			for j := at + 1; j < len(ps) && j <= at+12 && len(ps[j]) < 200; j++ {
+				if ps[j] == strconv.Itoa(n+1) || ps[j] == strconv.Itoa(n+1)+"." {
+					return j
+				}
+			}
+			return 0
+		}
+		if reSerial.MatchString(ps[i]) {
+			j := i + 1
+			for j < len(ps) && j < i+12 && len(ps[j]) < 120 && strings.TrimSuffix(ps[j], ".") != "1" {
+				j++
+			}
+			if j < len(ps) && strings.TrimSuffix(ps[j], ".") == "1" {
+				out = append(out, strings.Join(ps[i:j], " "))
+				i = j
+				continue
+			}
+		}
+		if t := strings.TrimSuffix(ps[i], "."); t != "1" || next(i, 1) < i+2 {
+			out = append(out, ps[i])
+			i++
+			continue
+		}
+		width := 0
+		for n := 1; ; n++ {
+			j := next(i, n)
+			if j == 0 {
+				j = i + 1
+				for j < len(ps) && j < i+width && len(ps[j]) < 200 && !strings.HasPrefix(strings.ToUpper(ps[j]), "TABLE") {
+					j++
+				}
+				out = append(out, strings.Join(ps[i:j], " "))
+				i = j
+				break
+			}
+			width = max(width, j-i)
+			out = append(out, strings.Join(ps[i:j], " "))
+			i = j
+		}
 	}
 	return out
 }
@@ -221,4 +289,34 @@ func words2(a, b string) (x, y []DiffSpan) {
 		}
 	}
 	return x, y
+}
+
+var reFigure = regexp.MustCompile(`^[^\d]{0,3}(\d[\d,]*(?:\.\d+)?)[^\d]{0,2}$`)
+
+// Delta is how far a figure moved, when one figure is all that changed.
+func (r DiffRow) Delta() string {
+	one := func(s []DiffSpan) (float64, int, bool) {
+		n, v, dec := 0, 0.0, 0
+		for _, x := range s {
+			if !x.Mark {
+				continue
+			}
+			m := reFigure.FindStringSubmatch(strings.TrimSpace(x.Text))
+			if n++; m == nil || n > 1 {
+				return 0, 0, false
+			}
+			t := strings.ReplaceAll(m[1], ",", "")
+			if _, d, ok := strings.Cut(t, "."); ok {
+				dec = len(d)
+			}
+			v, _ = strconv.ParseFloat(t, 64)
+		}
+		return v, dec, n == 1
+	}
+	a, da, ok1 := one(r.A)
+	b, db, ok2 := one(r.B)
+	if r.Kind != "changed" || !ok1 || !ok2 || a == b {
+		return ""
+	}
+	return fmt.Sprintf("%+.*f", max(da, db), b-a)
 }

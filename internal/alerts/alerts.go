@@ -325,7 +325,7 @@ func (a *Service) Mail(ctx context.Context, to, subject, text string) error {
 // TestMail sends a short message to check the settings.
 func (a *Service) TestMail(ctx context.Context, to string) error {
 	if a.Settings.Get("smtp.host") == "" {
-		return errors.New("set the SMTP host first")
+		return errors.New("set the mail server first")
 	}
 	m, err := a.message(to, "Test from "+a.Settings.Get("site.name"), "Email works.\n", "<p>Email works.</p>")
 	if err != nil {

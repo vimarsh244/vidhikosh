@@ -378,7 +378,7 @@ func lawLinks(law, list string) []lawLink {
 		if num, key, ok := strings.Cut(p, "@"); ok {
 			// The reference reader writes number@act.
 			if a, ok := library.ActByKey(key); ok {
-				l.Text = a.Short + " " + num
+				l.Text = lawWord(a.Kind) + " " + num + ", " + a.Short
 				num, _, _ = strings.Cut(num, "(")
 				l.URL = "/acts/" + a.Key + "/" + url.PathEscape(strings.ToUpper(num))
 				out = append(out, l)
@@ -392,6 +392,12 @@ func lawLinks(law, list string) []lawLink {
 		}
 		num, _, _ := strings.Cut(strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(strings.ToLower(q), "section"), "rule")), "(")
 		if k != "" && num != "" {
+			if a, ok := library.ActByKey(k); ok {
+				if p[0] >= '0' && p[0] <= '9' {
+					l.Text = lawWord(a.Kind) + " " + p
+				}
+				l.Text += ", " + a.Short
+			}
 			l.URL = "/acts/" + k + "/" + url.PathEscape(strings.ToUpper(num))
 		} else {
 			l.URL = "/search?q=" + url.QueryEscape(p)
@@ -427,7 +433,7 @@ func (s *Server) saveNotice(w http.ResponseWriter, r *http.Request) {
 	f := func(k string, max int) string { return model.Trunc(strings.TrimSpace(r.FormValue(k)), max) }
 	n.Title, n.Kind, n.Law, n.Status = f("title", 300), f("kind", 30), f("law", 30), f("status", 20)
 	n.IssuedOn, n.DueOn, n.Hearing, n.RepliedOn = model.ParseDate(f("issued", 20)), model.ParseDate(f("due", 20)), f("hearing", 100), model.ParseDate(f("replied", 20))
-	n.Reference, n.Sections, n.Period, n.Demand, n.Officer, n.ARN, n.Notes = f("reference", 100), f("sections", 500), f("period", 60), f("demand", 60), f("officer", 200), f("arn", 100), f("notes", 20000)
+	n.Reference, n.Sections, n.Period, n.Demand, n.Officer, n.ARN, n.Notes = f("reference", 100), readSections(f("sections", 500)), f("period", 60), f("demand", 60), f("officer", 200), f("arn", 100), f("notes", 20000)
 	if n.RepliedOn != "" && n.Status == "open" {
 		n.Status = "replied"
 	}

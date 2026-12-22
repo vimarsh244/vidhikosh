@@ -282,6 +282,7 @@ func (l *Library) ProvisionVersions(ctx context.Context, act, number string) ([]
 		if err := rows.Scan(&p.ID, &p.Number, &p.Heading, &p.Chapter, &p.Position, &p.Body, &p.SeenOn); err != nil {
 			return nil, err
 		}
+		p.Body = LawText(p.Body, p.Number, p.Heading)
 		out = append(out, p)
 	}
 	return out, rows.Err()

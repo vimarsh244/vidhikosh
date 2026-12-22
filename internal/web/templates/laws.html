@@ -1,1 +1,4 @@
-{{define "main"}}<h1>Laws</h1><div class="lawgrid">{{range .Data}}<section class="card"><h2><a href="/laws/{{.Law.Key}}">{{.Law.Name}}</a><span>{{num .N}}</span></h2>{{if .Acts}}<ul>{{range .Acts}}<li><a href="/acts/{{.Key}}">{{.Title}}</a></li>{{end}}</ul>{{end}}</section>{{end}}</div>{{end}}
+{{define "paper"}}lilac{{end}}{{define "wide"}}wide{{end}}{{define "note"}}{{len .Data}} subjects{{end}}
+{{define "main"}}<h1>Laws</h1><ul class="places two">{{range .Data}}{{if .N}}<li><a href="/laws/{{.Law.Key}}">{{.Law.Name}}</a><span>{{num .N}}</span></li>{{end}}{{end}}</ul>
+{{$none := false}}{{range .Data}}{{if not .N}}{{$none = true}}{{end}}{{end}}{{if $none}}<h2>Nothing here yet</h2><p class="f inline">{{range .Data}}{{if not .N}}<a href="/laws/{{.Law.Key}}">{{.Law.Name}}</a>{{end}}{{end}}</p>{{end}}
+<h2>Acts and rules</h2><ul class="half">{{range .Data}}{{$l := .Law}}{{range .Acts}}<li class="r pg"><i class="sw cream"></i><div><a href="/acts/{{.Key}}">{{.Title}}</a><small>{{$l.Name}}</small></div></li>{{end}}{{end}}</ul>{{end}}
