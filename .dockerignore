@@ -4,3 +4,7 @@ cache
 *.db
 .env
 docs
+design
+*.md
+Dockerfile
+docker-compose*.yml
