@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -35,6 +36,7 @@ type Query struct {
 	PerPage int
 	Strict  bool  // never correct spelling or loosen
 	Since   int64 // only documents added after this time (unix), with Sort
+	Brief   bool  // only the documents: no counts, pages or passages
 }
 
 // Filters narrow a search. Empty fields do not filter.
@@ -352,92 +354,215 @@ func (x *Index) Search(ctx context.Context, q Query, syn map[string][]string) (R
 	}
 	q.Page = max(1, q.Page)
 
+	any := q.match(syn, false) != "" || !q.Filters.Empty()
+	var a answer
+	var err, exErr error
+	var wg sync.WaitGroup
 	if q.Page == 1 && (q.Text != "" || len(q.Phrases) > 0) {
-		ex, err := x.exact(ctx, q)
-		if err != nil {
-			return res, err
-		}
-		res.Exact = ex
+		wg.Go(func() { res.Exact, exErr = x.exact(ctx, q) })
 	}
-	m := q.match(syn, false)
-	tags := q.Filters.tagExpr()
-	if m == "" && tags == "" && q.Filters.Empty() {
+	if any {
+		a, err = x.answer(ctx, q, syn)
+	}
+	wg.Wait()
+	if err = errors.Join(err, exErr); err != nil {
+		return res, err
+	}
+	if !any {
 		res.MS = ms(start)
 		return res, nil
 	}
-	ranked, pages, err := x.rank(ctx, q, m, tags)
-	if err != nil {
-		return res, err
-	}
-	if len(ranked) == 0 && m != "" && !q.Strict {
-		// Correct spelling, then loosen to any word.
-		if alt := x.correct(ctx, q); alt != "" {
-			res.Suggest = alt
-			q2 := Parse(alt)
-			q2.Filters, q2.Sort, q2.Page, q2.PerPage = q.Filters, q.Sort, q.Page, q.PerPage
-			if m2 := q2.match(syn, false); m2 != "" {
-				if ranked, pages, err = x.rank(ctx, q2, m2, tags); err != nil {
-					return res, err
-				}
-				if len(ranked) > 0 {
-					m, q.Words = m2, q2.Words
-				}
-			}
-		}
-		if len(ranked) == 0 && len(q.Words)+len(q.Phrases) > 1 {
-			m = q.match(syn, true)
-			if ranked, pages, err = x.rank(ctx, q, m, tags); err != nil {
-				return res, err
-			}
-		}
-	}
-	if q.Text != "" && q.Sort == "" && x.Lib.Settings.Bool("embed.enabled") {
-		if pages == nil {
-			pages = map[int64]int64{}
-		}
-		if fused, ok := x.hybrid(ctx, q, ranked, pages); ok {
-			ranked, res.Hybrid = fused, true
-		}
-	}
-	if err := x.facets(ctx, &res, q, m, tags); err != nil {
-		return res, err
-	}
-	if res.Total < len(ranked) {
-		res.Total = len(ranked)
+	q.Words = a.words
+	res.Suggest, res.Hybrid, res.Capped, res.Total = a.suggest, a.hybrid, a.capped, max(a.total, len(a.ranked))
+	if a.facets != nil {
+		res.Facets = a.facets
 	}
 	skip := map[int64]bool{}
 	for _, h := range res.Exact {
 		skip[h.Doc.ID] = true
 	}
 	var ids []int64
-	for _, d := range ranked {
+	for _, d := range a.ranked {
 		if !skip[d.id] {
 			ids = append(ids, d.id)
 		}
 	}
-	lo := (q.Page - 1) * q.PerPage
-	if lo > len(ids) {
-		lo = len(ids)
-	}
+	lo := min(len(ids), (q.Page-1)*q.PerPage)
 	ids = ids[lo:min(len(ids), lo+q.PerPage)]
 	docs, err := x.Lib.ByIDs(ctx, ids)
 	if err != nil {
 		return res, err
 	}
+	res.Hits = make([]Hit, len(docs))
 	terms := q.highlightTerms(syn)
-	for _, d := range docs {
-		h := Hit{Doc: d}
-		if p, ok := pages[d.ID]; ok {
-			x.fill(ctx, &h, p, terms)
+	// Each passage is a read or two from disk, so several are fetched at once.
+	slots := make(chan struct{}, 6)
+	for i, d := range docs {
+		h := &res.Hits[i]
+		h.Doc = d
+		if q.Brief {
+			continue
 		}
-		if h.Snippet == "" && d.Summary != "" {
-			h.Snippet = mark(model.Trunc(d.Summary, 260), terms)
-		}
-		res.Hits = append(res.Hits, h)
+		wg.Go(func() {
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			p, ok := a.pages[d.ID]
+			if !ok && q.Sort != "" && a.match != "" {
+				p, ok = x.bestPage(ctx, d.ID, a.match)
+			}
+			if ok {
+				x.fill(ctx, h, p, terms)
+			}
+			if h.Snippet == "" && d.Summary != "" {
+				h.Snippet = mark(model.Trunc(d.Summary, 260), terms)
+			}
+		})
 	}
+	wg.Wait()
 	res.Query = q
 	res.MS = ms(start)
 	return res, nil
+}
+
+// answer is what a search found, before the documents of one page are read.
+// It is shared between requests, so nothing may change it.
+type answer struct {
+	match   string // the expression that found something
+	words   []string
+	suggest string
+	hybrid  bool
+	ranked  []rankedDoc
+	pages   map[int64]int64 // document -> its best page's row
+	total   int
+	capped  bool
+	facets  map[string][]Facet
+}
+
+// kept holds recent answers until the index changes. The next page of results,
+// a filter taken off again and the way back from a document then cost nothing.
+type kept struct {
+	mu  sync.Mutex
+	gen int64
+	m   map[string]any
+}
+
+const keepMost = 128
+
+func (k *kept) get(gen int64, key string) (any, bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.gen != gen {
+		return nil, false
+	}
+	v, ok := k.m[key]
+	return v, ok
+}
+
+func (k *kept) put(gen int64, key string, v any) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if gen < k.gen {
+		return
+	}
+	if gen > k.gen || k.m == nil {
+		k.gen, k.m = gen, map[string]any{}
+	}
+	for old := range k.m {
+		if len(k.m) < keepMost {
+			break
+		}
+		delete(k.m, old)
+	}
+	k.m[key] = v
+}
+
+func (x *Index) answer(ctx context.Context, q Query, syn map[string][]string) (answer, error) {
+	embed := q.Text != "" && q.Sort == "" && x.Lib != nil && x.Lib.Settings.Bool("embed.enabled")
+	k := q
+	k.Page, k.PerPage = 0, 0
+	key := fmt.Sprintf("%#v %v %v", k, embed, syn)
+	// Read first: a change made meanwhile then makes this answer an old one.
+	gen := x.gen.Load()
+	if v, ok := x.kept.get(gen, key); ok {
+		return v.(answer), nil
+	}
+	a, err := x.find(ctx, q, syn, embed)
+	// Alerts ask about a moving time, so theirs are never asked for again.
+	if err == nil && ctx.Err() == nil && q.Since == 0 {
+		x.kept.put(gen, key, a)
+	}
+	return a, err
+}
+
+func (x *Index) find(ctx context.Context, q Query, syn map[string][]string, embed bool) (answer, error) {
+	m, tags := q.match(syn, false), q.Filters.tagExpr()
+	a, err := x.look(ctx, q, m, tags)
+	if err != nil {
+		return a, err
+	}
+	if len(a.ranked) == 0 && m != "" && !q.Strict {
+		// Correct spelling, then loosen to any word.
+		alt := x.correct(ctx, q)
+		if alt != "" {
+			q2 := Parse(alt)
+			q2.Filters, q2.Sort, q2.Page, q2.PerPage, q2.Brief = q.Filters, q.Sort, q.Page, q.PerPage, q.Brief
+			if m2 := q2.match(syn, false); m2 != "" {
+				b, err := x.look(ctx, q2, m2, tags)
+				if err != nil {
+					return a, err
+				}
+				if len(b.ranked) > 0 {
+					a, q.Words = b, q2.Words
+				}
+			}
+		}
+		if len(a.ranked) == 0 && len(q.Words)+len(q.Phrases) > 1 {
+			if a, err = x.look(ctx, q, q.match(syn, true), tags); err != nil {
+				return a, err
+			}
+		}
+		a.suggest = alt
+	}
+	a.words = q.Words
+	if embed {
+		if a.pages == nil {
+			a.pages = map[int64]int64{}
+		}
+		if fused, ok := x.hybrid(ctx, q, a.ranked, a.pages); ok {
+			a.ranked, a.hybrid = fused, true
+		}
+	}
+	return a, nil
+}
+
+// look runs one expression: the ranking and the counts at the same time.
+func (x *Index) look(ctx context.Context, q Query, m, tags string) (answer, error) {
+	a := answer{match: m}
+	if m == "" || q.Sort != "" {
+		ids, capped, err := x.matched(ctx, q.Filters, m, tags, q.without())
+		if err != nil {
+			return a, err
+		}
+		a.ranked, a.capped = x.byDate(ids, q), capped
+		if !q.Brief {
+			a.total, a.facets = x.facetsOf(ids, q.Filters)
+		}
+		return a, nil
+	}
+	var wg sync.WaitGroup
+	var err error
+	if !q.Brief {
+		wg.Go(func() {
+			var ids []int64
+			if ids, a.capped, err = x.matched(ctx, q.Filters, m, tags, q.without()); err == nil {
+				a.total, a.facets = x.facetsOf(ids, q.Filters)
+			}
+		})
+	}
+	ranked, pages, rerr := x.rank(ctx, q, m, tags)
+	wg.Wait()
+	a.ranked, a.pages = ranked, pages
+	return a, errors.Join(rerr, err)
 }
 
 func ms(t time.Time) float64 { return float64(time.Since(t).Microseconds()) / 1000 }
@@ -449,97 +574,56 @@ type rankedDoc struct {
 
 // rank scores documents by their title and their best pages.
 func (x *Index) rank(ctx context.Context, q Query, m, tags string) ([]rankedDoc, map[int64]int64, error) {
-	r := x.rd()
 	score := map[int64]float64{}
 	best := map[int64]int64{}
-	dateOK := q.Filters.From == "" && q.Filters.To == ""
-	if m == "" || q.Sort != "" {
-		return x.listed(ctx, q, m, tags)
+	var titles, pages []scored
+	var terr error
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		titles, terr = x.scores(ctx, `SELECT rowid, rank FROM title_fts WHERE title_fts MATCH ? ORDER BY rank LIMIT ?`, combine("title number summary", m, tags), 400)
+	})
+	pages, err := x.scores(ctx, `SELECT rowid, rank FROM page_fts WHERE page_fts MATCH ? ORDER BY rank LIMIT ?`, combine("title body", m, tags), pageHits)
+	wg.Wait()
+	if err = errors.Join(terr, err); err != nil {
+		return nil, nil, err
 	}
-	te := combine("title number summary", m, tags)
-	rows, err := r.QueryContext(ctx, `SELECT rowid, rank FROM title_fts WHERE title_fts MATCH ? ORDER BY rank LIMIT 400`, te)
-	if err != nil {
-		return nil, nil, ftsErr(err)
-	}
-	for rows.Next() {
-		var id int64
-		var s float64
-		if err := rows.Scan(&id, &s); err != nil {
-			rows.Close()
-			return nil, nil, err
-		}
-		score[id] += -s * 1.6
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, nil, ftsErr(err)
-	}
-	rows, err = r.QueryContext(ctx, `SELECT rowid, rank FROM page_fts WHERE page_fts MATCH ? ORDER BY rank LIMIT ?`, combine("title body", m, tags), pageHits)
-	if err != nil {
-		return nil, nil, ftsErr(err)
+	for _, t := range titles {
+		score[t.row] += -t.rank * 1.6
 	}
 	type agg struct {
 		best float64
 		n    int
 	}
 	ag := map[int64]*agg{}
-	for rows.Next() {
-		var rid int64
-		var s float64
-		if err := rows.Scan(&rid, &s); err != nil {
-			rows.Close()
-			return nil, nil, err
-		}
-		id := rid >> pageBits
+	for _, p := range pages {
+		id := p.row >> pageBits
 		a := ag[id]
 		if a == nil {
-			a = &agg{best: -s}
+			a = &agg{best: -p.rank}
 			ag[id] = a
-			best[id] = rid
+			best[id] = p.row
 		}
 		a.n++
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, nil, ftsErr(err)
 	}
 	for id, a := range ag {
 		score[id] += a.best + 0.25*math.Log(float64(a.n))
 	}
-	if not := q.without(); not != "" && len(score) > 0 {
-		rows, err := r.QueryContext(ctx, `SELECT DISTINCT rowid>>14 FROM page_fts WHERE page_fts MATCH ? UNION SELECT rowid FROM title_fts WHERE title_fts MATCH ?`,
-			combine("title body", "("+not+")", ""), combine("title number summary", "("+not+")", ""))
-		if err != nil {
-			return nil, nil, ftsErr(err)
-		}
-		for rows.Next() {
-			var id int64
-			rows.Scan(&id)
-			delete(score, id)
-		}
-		rows.Close()
-	}
 	if len(score) == 0 {
 		return nil, nil, nil
 	}
-	ids := make([]int64, 0, len(score))
-	for id := range score {
-		ids = append(ids, id)
-	}
-	info, err := x.dates(ctx, ids)
+	out := make([]rankedDoc, 0, len(score))
+	left, err := x.leftOut(ctx, q.without())
 	if err != nil {
 		return nil, nil, err
 	}
-	out := make([]rankedDoc, 0, len(ids))
 	now := time.Now()
-	for _, id := range ids {
-		d := info[id]
-		if !dateOK {
-			if d == "" || (q.Filters.From != "" && d < q.Filters.From) || (q.Filters.To != "" && d > q.Filters.To) {
-				continue
-			}
+	x.facts.mu.RLock()
+	defer x.facts.mu.RUnlock()
+	for id, s := range score {
+		d := x.facts.get(id).date
+		if left[id] || !q.Filters.inRange(d) {
+			continue
 		}
-		s := score[id]
 		// A gentle lift for recent documents; never enough to bury a better match.
 		if t, err := time.Parse("2006-01-02", d); err == nil {
 			age := now.Sub(t).Hours() / 24 / 365
@@ -556,137 +640,61 @@ func (x *Index) rank(ctx context.Context, q Query, m, tags string) ([]rankedDoc,
 	return out, best, nil
 }
 
-func (x *Index) dates(ctx context.Context, ids []int64) (map[int64]string, error) {
-	out := make(map[int64]string, len(ids))
-	for len(ids) > 0 {
-		n := min(len(ids), 500)
-		args := make([]any, n)
-		for i := range args {
-			args[i] = ids[i]
-		}
-		rows, err := x.rd().QueryContext(ctx, `SELECT id, date FROM docs WHERE id IN (`+strings.TrimSuffix(strings.Repeat("?,", n), ",")+`)`, args...)
-		if err != nil {
+type scored struct {
+	row  int64
+	rank float64
+}
+
+func (x *Index) scores(ctx context.Context, q, m string, most int) ([]scored, error) {
+	rows, err := x.rd().QueryContext(ctx, q, m, most)
+	if err != nil {
+		return nil, ftsErr(err)
+	}
+	defer rows.Close()
+	var out []scored
+	for rows.Next() {
+		var s scored
+		if err := rows.Scan(&s.row, &s.rank); err != nil {
 			return nil, err
 		}
-		for rows.Next() {
-			var id int64
-			var d string
-			rows.Scan(&id, &d)
-			out[id] = d
-		}
-		rows.Close()
-		ids = ids[n:]
+		out = append(out, s)
 	}
-	return out, nil
+	return out, ftsErr(rows.Err())
 }
 
-// matchedDocs is a subquery giving every matching document, bounded so a very
-// common word cannot make it slow.
-const factCap = 40000
-
-func matchedDocs(m, tags, not string) (string, []any) {
-	if not != "" {
-		sub, args := matchedDocs(m, tags, "")
-		return `SELECT doc FROM (` + sub + `) WHERE doc NOT IN (SELECT rowid>>14 FROM page_fts WHERE page_fts MATCH ? UNION SELECT rowid FROM title_fts WHERE title_fts MATCH ?)`,
-			append(args, combine("title body", "("+not+")", ""), combine("title number summary", "("+not+")", ""))
-	}
-	if m == "" {
-		if tags == "" {
-			return `SELECT id AS doc FROM docs`, nil
-		}
-		return `SELECT rowid AS doc FROM title_fts WHERE title_fts MATCH ?`, []any{combine("", "", tags)}
-	}
-	return `SELECT rowid>>14 AS doc FROM (SELECT rowid FROM page_fts WHERE page_fts MATCH ? LIMIT 40000) UNION SELECT rowid FROM title_fts WHERE title_fts MATCH ?`,
-		[]any{combine("title body", m, tags), combine("title number summary", m, tags)}
+// bestPage is the page to show for a document that was not found by rank.
+func (x *Index) bestPage(ctx context.Context, id int64, m string) (int64, bool) {
+	var rid int64
+	err := x.rd().QueryRowContext(ctx, `SELECT rowid FROM page_fts WHERE page_fts MATCH ? AND rowid BETWEEN ? AND ? ORDER BY rank LIMIT 1`, combine("title body", m, ""), id<<pageBits, id<<pageBits|(1<<pageBits-1)).Scan(&rid)
+	return rid, err == nil
 }
 
-func dateCond(f Filters) (string, []any) {
-	c, a := "", []any{}
-	if f.From != "" {
-		c += ` AND d.date>=?`
-		a = append(a, f.From)
-	}
-	if f.To != "" {
-		c += ` AND d.date<=? AND d.date<>''`
-		a = append(a, f.To)
-	}
-	return c, a
-}
-
-// listed orders matches by date instead of relevance.
-func (x *Index) listed(ctx context.Context, q Query, m, tags string) ([]rankedDoc, map[int64]int64, error) {
-	sub, args := matchedDocs(m, tags, q.without())
-	dc, da := dateCond(q.Filters)
-	if q.Since > 0 {
-		dc, da = dc+` AND d.created>?`, append(da, q.Since)
-	}
-	dir := "DESC"
-	if q.Sort == "oldest" {
-		dir = "ASC"
-	}
-	rows, err := x.rd().QueryContext(ctx, `SELECT d.id FROM docs d WHERE d.id IN (`+sub+`)`+dc+` AND d.date<>'' ORDER BY d.date `+dir+`, d.id `+dir+` LIMIT 1000`, append(args, da...)...)
-	if err != nil {
-		return nil, nil, ftsErr(err)
-	}
-	defer rows.Close()
-	var out []rankedDoc
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, nil, err
-		}
-		out = append(out, rankedDoc{id: id})
-	}
-	if err := rows.Err(); err != nil {
-		return nil, nil, ftsErr(err)
-	}
-	// The page to show for each of the few that will be displayed.
-	best := map[int64]int64{}
-	if m != "" {
-		lo := min(len(out), (q.Page-1)*q.PerPage)
-		for _, d := range out[lo:min(len(out), lo+q.PerPage)] {
-			var rid int64
-			if x.rd().QueryRowContext(ctx, `SELECT rowid FROM page_fts WHERE page_fts MATCH ? AND rowid BETWEEN ? AND ? ORDER BY rank LIMIT 1`, combine("title body", m, ""), d.id<<pageBits, d.id<<pageBits|(1<<pageBits-1)).Scan(&rid) == nil {
-				best[d.id] = rid
-			}
-		}
-	}
-	return out, best, nil
-}
-
-func (x *Index) facets(ctx context.Context, res *Result, q Query, m, tags string) error {
-	sub, args := matchedDocs(m, tags, q.without())
-	dc, da := dateCond(q.Filters)
-	rows, err := x.rd().QueryContext(ctx, `SELECT d.law,d.kind,d.court,d.year,d.language,d.authority,count(*) FROM docs d WHERE d.id IN (`+sub+`)`+dc+` GROUP BY 1,2,3,4,5,6`, append(args, da...)...)
-	if err != nil {
-		return ftsErr(err)
-	}
-	defer rows.Close()
+// facetsOf counts documents by each filter's values.
+func (x *Index) facetsOf(ids []int64, f Filters) (total int, out map[string][]Facet) {
 	acc := map[string]map[string]int{"law": {}, "kind": {}, "court": {}, "year": {}, "language": {}, "authority": {}}
-	for rows.Next() {
-		var v [6]string
-		var n int
-		if err := rows.Scan(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &n); err != nil {
-			return err
+	law, kind, court, year, language, authority := acc["law"], acc["kind"], acc["court"], acc["year"], acc["language"], acc["authority"]
+	x.facts.mu.RLock()
+	for _, id := range ids {
+		d := x.facts.get(id)
+		if !d.held || !f.inRange(d.date) {
+			continue
 		}
-		res.Total += n
-		for i, k := range []string{"law", "kind", "court", "year", "language", "authority"} {
-			if v[i] != "" {
-				acc[k][v[i]] += n
-			}
-		}
+		total++
+		law[d.law]++
+		kind[d.kind]++
+		court[d.court]++
+		year[d.year]++
+		language[d.language]++
+		authority[d.authority]++
 	}
-	if err := rows.Err(); err != nil {
-		return ftsErr(err)
-	}
-	if m != "" {
-		var n int
-		x.rd().QueryRowContext(ctx, `SELECT count(*) FROM (SELECT 1 FROM page_fts WHERE page_fts MATCH ? LIMIT ?)`, combine("title body", m, tags), factCap).Scan(&n)
-		res.Capped = n >= factCap
-	}
+	x.facts.mu.RUnlock()
+	out = map[string][]Facet{}
 	for k, vals := range acc {
 		var fs []Facet
 		for v, n := range vals {
+			if v == "" {
+				continue
+			}
 			l := v
 			switch k {
 			case "law":
@@ -712,9 +720,9 @@ func (x *Index) facets(ctx context.Context, res *Result, q Query, m, tags string
 		if len(fs) > 14 {
 			fs = fs[:14]
 		}
-		res.Facets[k] = fs
+		out[k] = fs
 	}
-	return nil
+	return total, out
 }
 
 // exact looks the query up as a legal reference.
@@ -1025,6 +1033,19 @@ func (x *Index) Suggest(ctx context.Context, text string) ([]Suggestion, error) 
 	if len(text) < 2 || x.rd() == nil {
 		return nil, nil
 	}
+	gen := x.gen.Load()
+	if v, ok := x.kept.get(gen, "suggest "+text); ok {
+		return v.([]Suggestion), nil
+	}
+	out, err := x.suggest(ctx, text)
+	// Cut short, as when the person types on, it is not an answer to keep.
+	if err == nil && ctx.Err() == nil {
+		x.kept.put(gen, "suggest "+text, out)
+	}
+	return out, err
+}
+
+func (x *Index) suggest(ctx context.Context, text string) ([]Suggestion, error) {
 	var out []Suggestion
 	q := Parse(text)
 	ex, err := x.exact(ctx, q)

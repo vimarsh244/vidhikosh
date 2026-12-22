@@ -108,12 +108,13 @@ func TestBench(t *testing.T) {
 			}
 			r = append(r, ms(s))
 			s = time.Now()
-			res := Result{Facets: map[string][]Facet{}}
-			if err := x.facets(ctx, &res, q, m, q.Filters.tagExpr()); err != nil {
+			ids, _, err := x.matched(ctx, q.Filters, m, q.Filters.tagExpr(), q.without())
+			if err != nil {
 				t.Fatal(err)
 			}
+			total, _ := x.facetsOf(ids, q.Filters)
 			f = append(f, ms(s))
-			hits = max(len(ranked), res.Total)
+			hits = max(len(ranked), total)
 		}
 		sort.Float64s(r)
 		sort.Float64s(f)

@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/klauspost/compress/zstd"
@@ -76,7 +77,13 @@ type Index struct {
 		LastSnap time.Time
 		LastErr  string
 	}
-	vec vectorCache
+	vec   vectorCache
+	facts facts
+	// changed is what the open transaction does to facts, guarded by wmu.
+	changed map[int64]fact
+	// gen counts committed changes, so kept answers are never out of date.
+	gen  atomic.Int64
+	kept kept
 }
 
 // New builds an index rooted at dir.
@@ -158,10 +165,16 @@ func (x *Index) use(p string) error {
 	if err != nil {
 		return err
 	}
+	all, err := loadFacts(r)
+	if err != nil {
+		return err
+	}
+	x.facts.replace(all)
 	x.mu.Lock()
 	or, ow := x.r, x.w
 	x.r, x.w, x.path = r, w, p
 	x.mu.Unlock()
+	x.gen.Add(1)
 	x.vec.reset()
 	if or != nil {
 		time.AfterFunc(20*time.Second, func() { or.Close(); ow.Close() })
@@ -200,10 +213,16 @@ func (x *Index) write(ctx context.Context, fn func(*sql.Tx) error) error {
 		return err
 	}
 	defer tx.Rollback()
+	x.changed = map[int64]fact{}
 	if err := fn(tx); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	x.facts.apply(x.changed)
+	x.gen.Add(1)
+	return nil
 }
 
 // Wake prompts the index to look for changes.
@@ -451,6 +470,7 @@ func (x *Index) Put(ctx context.Context, id int64) error {
 		if err := remove(ctx, tx, id); err != nil {
 			return err
 		}
+		x.changed[id] = fact{}
 		if gone {
 			_, err := tx.ExecContext(ctx, `DELETE FROM embeddings WHERE id BETWEEN ? AND ?`, id<<pageBits, id<<pageBits|(1<<pageBits-1))
 			return err
@@ -491,6 +511,7 @@ func (x *Index) insert(ctx context.Context, tx *sql.Tx, d library.Document, j li
 		d.ID, d.Title, d.Number, d.Kind, d.Law, d.Authority, j.Court, j.Bench, j.Outcome, d.Date, year, d.Language, d.Source, strings.Join(srcs, " "), d.Pages, d.CreatedAt.Unix()); err != nil {
 		return err
 	}
+	x.changed[d.ID] = fact{true, d.Law, d.Kind, j.Court, j.Bench, j.Outcome, year, d.Language, d.Authority, strings.Join(srcs, " "), d.Date, d.CreatedAt.Unix()}
 	num := d.Number + " " + d.Meta["gazette_id"] + " " + j.CaseNumber
 	if _, err := tx.ExecContext(ctx, `INSERT INTO title_fts(rowid,title,number,summary,tags) VALUES(?,?,?,?,?)`, d.ID, d.Title, num,
 		d.Summary+" "+d.Authority+" "+d.Department+" "+j.Petitioner+" "+j.Respondent, tg); err != nil {

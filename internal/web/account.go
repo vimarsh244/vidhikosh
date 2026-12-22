@@ -387,7 +387,7 @@ func (s *Server) savedSearches(ctx context.Context, user int64, recent bool) ([]
 		for i := range out {
 			v, _ := url.ParseQuery(out[i].Query)
 			q := search.FromValues(v)
-			q.Sort, q.PerPage, q.Strict = "newest", 4, true
+			q.Sort, q.PerPage, q.Strict, q.Brief = "newest", 4, true, true
 			res, err := s.App.Index.Search(ctx, q, syn)
 			if err != nil {
 				continue
@@ -642,7 +642,7 @@ func (s *Server) feed(w http.ResponseWriter, r *http.Request) {
 		link = s.App.Cfg.BaseURL + searchURL(q)
 		v, _ := url.ParseQuery(q)
 		sq := search.FromValues(v)
-		sq.Sort, sq.PerPage, sq.Page, sq.Strict = "newest", 50, 1, true
+		sq.Sort, sq.PerPage, sq.Page, sq.Strict, sq.Brief = "newest", 50, 1, true, true
 		var res search.Result
 		res, err = s.App.Index.Search(ctx, sq, s.App.Lib.Synonyms(ctx))
 		for _, h := range res.Hits {

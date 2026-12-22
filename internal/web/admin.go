@@ -277,7 +277,7 @@ func (s *Server) adminSource(w http.ResponseWriter, r *http.Request) {
 		runs = append(runs, x)
 	}
 	q.Close()
-	per, err := s.App.DB.Read().QueryContext(ctx, `SELECT date(first_seen,'unixepoch','+5 hours','+30 minutes'), count(*) FROM document_sources WHERE source=? AND first_seen>? GROUP BY 1 ORDER BY 1`, row.Key, time.Now().AddDate(0, 0, -30).Unix())
+	per, err := s.App.DB.Read().QueryContext(ctx, `SELECT date(day*86400,'unixepoch'), n FROM (SELECT (first_seen+19800)/86400 AS day, count(*) AS n FROM document_sources WHERE source=? AND first_seen>? GROUP BY day) ORDER BY day`, row.Key, time.Now().AddDate(0, 0, -30).Unix())
 	if err != nil {
 		s.fail(w, r, err)
 		return

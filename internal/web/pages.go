@@ -337,7 +337,12 @@ func (s *Server) document(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if v.OCRLeft > 0 {
-			s.App.Lib.Hurry(ctx, v.File.SHA, max(1, v.Page))
+			sha, page := v.File.SHA, max(1, v.Page)
+			go func() {
+				ctx, c := bg(10 * time.Second)
+				defer c()
+				s.App.Lib.Hurry(ctx, sha, page)
+			}()
 		}
 		if !v.File.IsPDF() {
 			if v.Pages, err = s.App.Lib.Text(ctx, v.File.SHA); err != nil {
