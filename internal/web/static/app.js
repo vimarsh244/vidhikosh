@@ -121,11 +121,11 @@
     box.innerHTML = await r.text();
     const el = box.content.firstElementChild;
     holder.replaceWith(el);
-    cache.clear();
+    cache.clear(); early.clear();
     el.dispatchEvent(new CustomEvent("vk:part", { bubbles: true }));
     return el;
   }
-  const cache = new Map();
+  const cache = new Map(), early = new Map();
 
   if (!desk) { ready(document.body); document.addEventListener("submit", e => { if (e.target.closest("[data-full]")) return; }); return; }
 
@@ -139,10 +139,30 @@
     el.removeAttribute("id");
     return document.adoptNode(el);
   };
+  // A page is fetched while the pointer rests on its link, so by the click most
+  // of the wait is over. Only pages that stay the same however often they are
+  // read, and only for a moment. Searches are left out: the server remembers those.
+  const calm = /^\/(|calendar|hsn|index|laws|laws\/[^/]+|sources|acts\/.+|d\/\d+\/(?!edit$)[^/]+)$/;
+  const came = async (url) => { const r = early.get(url); early.delete(url); return r && await r; };
+  const ahead = (a) => {
+    const u = rel(a.href);
+    if (a.origin !== location.origin || !calm.test(a.pathname) || early.has(u) || cache.has(u) || stack.some(x => x.url === u) || navigator.connection?.saveData) return;
+    early.set(u, fetch(u, { headers: { Purpose: "prefetch" } }).then(r => r.ok ? r : null, () => null));
+    setTimeout(() => early.delete(u), 15000);
+  };
+  let rest;
+  for (const ev of ["pointerover", "pointerdown", "pointercancel"]) document.addEventListener(ev, (e) => {
+    const a = e.target.closest?.("a[href]"), press = ev === "pointerdown";
+    if (press && e.pointerType !== "mouse") return; // it may be the start of a scroll
+    clearTimeout(rest);
+    if (a && ev !== "pointercancel" && e.button < 1) rest = setTimeout(ahead, press ? 0 : 70, a);
+  });
+
   // get fetches a page and takes its sheet. Anything that is not a sheet, such
   // as the sign-in page, is opened the plain way.
   async function get(url, init) {
-    const r = await fetch(url, init);
+    clearTimeout(rest);
+    const r = (!init && await came(url)) || await fetch(url, init);
     const final = rel(r.url || url);
     if (path(final) === "/login") { location.href = init ? "/login?next=" + encodeURIComponent(location.pathname + location.search) : final; return new Promise(() => { }); }
     if (!(r.headers.get("content-type") || "").includes("text/html")) { if (init) throw new Error("not a page"); location.href = url; return new Promise(() => { }); }
@@ -294,7 +314,7 @@
       f.dataset.sent = 1;
       try {
         const from = stack[i], x = await get(url.href, { method: "POST", body });
-        cache.forEach(c => drop(c.el)); cache.clear();
+        cache.forEach(c => drop(c.el)); cache.clear(); early.clear();
         if (!mine()) return;
         const back = stack.findIndex((s, k) => k <= i && path(s.url) === path(x.url));
         const at = back >= 0 ? back : i, msg = say(x.el), top = back === i ? $(".b", from.el).scrollTop : 0;

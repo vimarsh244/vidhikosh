@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/microcosm-cc/bluemonday"
@@ -175,7 +176,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := userOf(r)
-	if q.Raw != "" && q.Page == 1 && s.App.Settings.Bool("search.history") && s.App.DB.Writable() && r.Header.Get("Purpose") != "prefetch" {
+	if q.Raw != "" && q.Page == 1 && s.App.Settings.Bool("search.history") && s.App.DB.Writable() && !ahead(r) {
 		var uid any
 		if u != nil && u.ID != 0 {
 			uid = u.ID
@@ -336,7 +337,7 @@ func (s *Server) document(w http.ResponseWriter, r *http.Request) {
 				v.LowConf = true
 			}
 		}
-		if v.OCRLeft > 0 {
+		if v.OCRLeft > 0 && !ahead(r) {
 			sha, page := v.File.SHA, max(1, v.Page)
 			go func() {
 				ctx, c := bg(10 * time.Second)
@@ -548,7 +549,7 @@ func (s *Server) apiHurry(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) laws(w http.ResponseWriter, r *http.Request) {
-	all, err := s.App.Lib.LawCounts(r.Context(), "")
+	all, err := s.byLaw.get("", func() ([]library.Count, error) { return s.App.Lib.LawCounts(r.Context(), "") })
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -596,7 +597,7 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, library.ErrNotFound)
 		return
 	}
-	cited, err := s.App.Lib.Sections(r.Context(), a.Kind, a.Key)
+	cited, err := s.cited.get(a.Kind+" "+a.Key, func() ([]library.SectionCount, error) { return s.App.Lib.Sections(r.Context(), a.Kind, a.Key) })
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -893,22 +894,62 @@ func (s *Server) sourcesPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "sources", s.page(r, "Sources", "sources", views))
 }
 
-func (s *Server) sourceViews(r *http.Request, rows []runner.Row) ([]sourceView, error) {
-	type agg struct {
-		n      int
-		newest string
+// holding is what we have from one source.
+type holding struct {
+	n      int
+	newest string
+}
+
+// lately keeps answers for a short while: for totals over the whole library,
+// which nobody needs to the second. The keys must be few.
+type lately[T any] struct {
+	mu sync.Mutex
+	m  map[string]dated[T]
+}
+
+type dated[T any] struct {
+	at time.Time
+	v  T
+}
+
+const lateBy = 20 * time.Second
+
+func (l *lately[T]) get(key string, read func() (T, error)) (T, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if d, ok := l.m[key]; ok && time.Since(d.at) < lateBy {
+		return d.v, nil
 	}
-	by := map[string]agg{}
-	q, err := s.App.DB.Read().QueryContext(r.Context(), `SELECT s.source, count(*), coalesce(max(CASE WHEN d.date<=date('now','+2 days') THEN d.date END),'') FROM document_sources s JOIN documents d ON d.id=s.document_id GROUP BY s.source`)
+	v, err := read()
+	if err == nil {
+		if l.m == nil {
+			l.m = map[string]dated[T]{}
+		}
+		l.m[key] = dated[T]{time.Now(), v}
+	}
+	return v, err
+}
+
+func (s *Server) sourceViews(r *http.Request, rows []runner.Row) ([]sourceView, error) {
+	by, err := s.held.get("", func() (map[string]holding, error) {
+		by := map[string]holding{}
+		q, err := s.App.DB.Read().QueryContext(r.Context(), `SELECT s.source, count(*), coalesce(max(CASE WHEN d.date<=date('now','+2 days') THEN d.date END),'') FROM document_sources s JOIN documents d ON d.id=s.document_id GROUP BY s.source`)
+		if err != nil {
+			return nil, err
+		}
+		defer q.Close()
+		for q.Next() {
+			var k string
+			var h holding
+			if err := q.Scan(&k, &h.n, &h.newest); err != nil {
+				return nil, err
+			}
+			by[k] = h
+		}
+		return by, q.Err()
+	})
 	if err != nil {
 		return nil, err
-	}
-	defer q.Close()
-	for q.Next() {
-		var k string
-		var a agg
-		q.Scan(&k, &a.n, &a.newest)
-		by[k] = a
 	}
 	var out []sourceView
 	for _, x := range rows {
