@@ -5,42 +5,64 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{if .Title}}{{.Title}} | {{end}}{{.Site}}</title>
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#121a33">
 <link rel="icon" href="{{asset "icon.svg"}}" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="preload" href="/static/fonts/mukta-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/static/fonts/martel-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{asset "app.css"}}">
 <script src="{{asset "app.js"}}" defer></script>
 {{block "head" .}}{{end}}
 </head>
-{{if eq .Nav "login"}}<body class="covered"><div class="cover"><div class="l"><b lang="hi">विधि<br>कोश</b><div><strong>{{.Site}}</strong><p>{{block "cover" .}}Indian tax and regulatory law, from the official sites, kept up to date.{{end}}</p></div></div>
-<main class="sheet white"><div class="b">{{template "tell" .}}{{template "main" .}}</div></main></div></body>{{else}}<body>
-<a class="skip" href="#sheet">Skip to the page</a>
-<nav id="bar" aria-label="Main"><a class="logo" href="/" lang="hi" aria-label="{{.Site}}, back to today" title="Back to today">वि</a><div class="all"><a href="/search" {{if eq .Nav "search"}}class="on"{{end}}>Search</a><a href="/laws" class="wd {{if eq .Nav "laws"}}on{{end}}">Laws</a><a href="/calendar" {{if eq .Nav "calendar"}}class="on"{{end}}>Due dates</a><a href="/hsn" class="wd {{if eq .Nav "hsn"}}on{{end}}">HSN codes</a><a href="/compare" class="wd {{if eq .Nav "compare"}}on{{end}}">Compare</a>{{if .User}}{{if not .User.BreakGlass}}<a href="/saved" {{if eq .Nav "saved"}}class="on"{{end}}>Saved</a>{{if .Notices}}<a href="/notices" class="wd {{if eq .Nav "notices"}}on{{end}}">Notices</a>{{end}}{{end}}{{end}}{{if .User.CanEdit}}<a href="/inbox" class="wd {{if eq .Nav "inbox"}}on{{end}}">Inbox</a>{{end}}<a href="/sources" class="wd {{if eq .Nav "sources"}}on{{end}}">Sources</a><a href="/index" {{if eq .Nav "index"}}class="on"{{end}}>Index</a></div>
-<div class="me">{{if .User.IsAdmin}}<a href="/admin" class="wd {{if eq .Nav "admin"}}on{{end}}">Admin</a>{{end}}{{if not .User}}<a class="wd" href="/login" data-full>Sign in</a>{{else if .User.BreakGlass}}<form class="wd" method="post" action="/logout" data-full><button>Sign out</button></form>{{else}}<a href="/account" class="wd {{if eq .Nav "account"}}on{{end}}">Account</a>{{end}}<button type="button" class="wd" data-toggle-theme title="Light or dark">Theme</button></div></nav>
-<main id="s"><section id="sheet" tabindex="-1" class="sheet {{block "paper" .}}{{if eq .Nav "admin"}}grey{{else if eq .Nav "notices"}}manila{{else}}white{{end}}{{end}} {{block "wide" .}}{{end}}" {{block "attrs" .}}{{end}} aria-label="{{template "name" .}}">
-<div class="sp">{{if ne .Nav "home"}}<a class="x" href="{{template "up" .}}" aria-label="Close {{template "name" .}}">×</a><a class="bk" href="{{template "up" .}}">‹ {{block "upname" .}}{{if eq .Nav "admin"}}{{if eq .Data.Tab "home"}}Today{{else}}Admin{{end}}{{else}}Today{{end}}{{end}}</a>{{end}}<button class="nm" type="button"><span>{{block "name" .}}{{if .Title}}{{.Title}}{{else}}{{.Site}}{{end}}{{end}}</span><i>{{block "note" .}}{{if eq .Nav "admin"}}Admin{{end}}{{end}}</i></button></div>
-<div class="b">{{with .ReadOnly}}<p class="slip flat">{{.}}</p>{{end}}{{template "tell" .}}
-{{template "main" .}}</div></section></main></body>{{end}}</html>{{end}}
+{{if eq .Nav "login"}}<body class="gate"><div><img class="mark" src="{{asset "icon.svg"}}" alt="{{.Site}}">
+<main>{{template "tell" .}}{{template "main" .}}</main><p class="under">{{block "under" .}}Indian tax and regulatory law, kept from the official sites.{{end}}</p></div></body>{{else}}<body{{if eq .Nav "home"}} class="front"{{else if eq .Nav "admin"}} class="adm"{{end}}>
+<a class="skip" href="#page">Skip to the page</a>
+<header class="bar"><a class="home" href="/">{{.Site}}</a>
+{{if ne .Nav "home"}}<a class="ask" href="/search" data-cmd-open>{{icon "search"}}<span>Search</span><kbd data-mod>Ctrl K</kbd></a>{{end}}<span class="gap"></span>
+<nav class="top" aria-label="Main"><a href="/laws" {{if eq .Nav "laws"}}aria-current="page"{{end}}>Laws</a><a href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>Due dates</a><a href="/hsn" {{if eq .Nav "hsn"}}aria-current="page"{{end}}>HSN and SAC</a>{{if .User}}{{if not .User.BreakGlass}}<a href="/saved" {{if eq .Nav "saved"}}aria-current="page"{{end}}>Saved</a>{{if .Notices}}<a href="/notices" {{if eq .Nav "notices"}}aria-current="page"{{end}}>Notices</a>{{end}}{{end}}{{end}}</nav>
+<details class="menu"><summary>More</summary><div><a href="/compare">{{icon "compare"}}Compare</a><a href="/sources">{{icon "globe"}}Sources</a>{{if .User}}{{if .User.CanEdit}}<a href="/inbox">{{icon "inbox"}}Inbox{{if .Waiting}}<b>{{num .Waiting}}</b>{{end}}</a>{{end}}{{end}}{{if .Views}}<h2>Saved searches</h2>{{range .Views}}<a href="{{.URL}}">{{icon "filter"}}<span>{{.Name}}</span></a>{{end}}{{end}}</div></details>
+{{if .User}}<details class="menu you"><summary>{{template "called" .User}}</summary><div>{{template "yours" .}}</div></details>{{else}}<a class="btn" href="/login">Sign in</a>{{end}}
+{{if ne .Nav "home"}}<a class="ib only-s" href="/search" data-cmd-open aria-label="Search">{{icon "search"}}</a>{{end}}<button type="button" class="ib burger" popovertarget="rail" aria-label="Menu">{{icon "menu"}}</button></header>
+<div class="panel"><aside class="rail" id="rail" popover aria-label="Menu">{{if eq .Nav "admin"}}<a class="home" href="/">{{icon "left"}}Back to the library</a>{{template "admin-nav" .}}{{else}}<nav aria-label="All pages">{{template "nav" .}}</nav>{{end}}
+{{if .User}}<h2>{{template "called" .User}}</h2>{{template "yours" .}}{{else}}<button type="button" data-toggle-theme>{{icon "theme"}}Light or dark</button><a href="/login">{{icon "person"}}Sign in</a>{{end}}</aside>
+<div class="head">{{block "crumbs" .}}{{if eq .Nav "admin"}}<nav class="crumbs" aria-label="Where this is"><a href="/admin">Admin</a>{{block "within" .}}{{end}}</nav>{{end}}{{end}}{{block "here" .}}{{end}}<div class="acts">{{block "acts" .}}{{end}}</div></div>
+<main id="page" class="{{block "w" .}}mid{{end}}" {{block "attrs" .}}{{end}}>
+{{with .ReadOnly}}<p class="tell">{{.}}</p>{{end}}{{template "tell" .}}{{block "top" .}}{{end}}{{template "main" .}}</main></div>
+<dialog id="cmd" aria-label="Search and go to"><form action="/search" role="search">{{icon "search"}}<input name="q" placeholder="Find a document, or go to a page" autocomplete="off" spellcheck="false" aria-label="Find a document, or go to a page" role="combobox" aria-expanded="true" aria-controls="cmd-list"></form><div id="cmd-list" role="listbox" aria-label="Results"></div><template>{{icon "home"}}{{icon "clock"}}</template></dialog>
+</body>{{end}}</html>{{end}}
 
-{{define "up"}}{{if eq .Nav "admin"}}{{if eq .Data.Tab "home"}}/{{else}}/admin{{end}}{{else}}/{{end}}{{end}}
+{{define "called"}}{{first .Name .Email}}{{end}}
 
-{{define "tell"}}{{if .Flash}}<p class="slip flat" role="status">{{.Flash}}</p>{{end}}{{if .FlashErr}}<p class="slip flat bad" role="alert">{{.FlashErr}}</p>{{end}}{{end}}
+{{define "yours"}}<p>{{if .User.BreakGlass}}The server's administrator{{else}}{{.User.Email}}{{end}}</p>
+{{if not .User.BreakGlass}}<a href="/account">{{icon "person"}}Your account</a>{{end}}{{if .User.IsAdmin}}<a href="/admin">{{icon "sliders"}}Admin</a>{{end}}<button type="button" data-toggle-theme>{{icon "theme"}}Light or dark</button><form method="post" action="/logout"><button>{{icon "leave"}}Sign out</button></form>{{end}}
 
-{{define "look"}}<form class="look" action="/search" method="get" role="search"><input name="q" value="{{.Query}}" placeholder="Look something up" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search" data-suggest role="combobox" aria-expanded="false" aria-autocomplete="list">{{if .Query}}<button class="tx" type="button" data-clear>Clear</button>{{else}}<kbd aria-hidden="true">/</kbd>{{end}}<div class="sug" role="listbox" aria-label="Suggestions" hidden></div></form>{{end}}
+{{define "nav"}}<a href="/" {{if eq .Nav "home"}}aria-current="page"{{end}}>{{icon "home"}}Home</a><a href="/laws" {{if eq .Nav "laws"}}aria-current="page"{{end}}>{{icon "book"}}Laws</a><a href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>{{icon "calendar"}}Due dates{{if .Soon}}<b title="Due within three days">{{.Soon}}</b>{{end}}</a><a href="/hsn" {{if eq .Nav "hsn"}}aria-current="page"{{end}}>{{icon "hash"}}HSN and SAC</a><a href="/compare" {{if eq .Nav "compare"}}aria-current="page"{{end}}>{{icon "compare"}}Compare</a><a href="/sources" {{if eq .Nav "sources"}}aria-current="page"{{end}}>{{icon "globe"}}Sources</a>{{if .User}}<h2>Your work</h2>{{if not .User.BreakGlass}}<a href="/saved" {{if eq .Nav "saved"}}aria-current="page"{{end}}>{{icon "bookmark"}}Saved</a>{{if .Notices}}<a href="/notices" {{if eq .Nav "notices"}}aria-current="page"{{end}}>{{icon "case"}}Client notices</a>{{end}}{{end}}{{if .User.CanEdit}}<a href="/inbox" {{if eq .Nav "inbox"}}aria-current="page"{{end}}>{{icon "inbox"}}Inbox{{if .Waiting}}<b>{{num .Waiting}}</b>{{end}}</a>{{end}}{{end}}
+{{if .Views}}<h2>Saved searches</h2>{{$here := .R.URL.RequestURI}}{{range .Views}}<a href="{{.URL}}" {{if eq .URL $here}}aria-current="page"{{end}}>{{icon "filter"}}<span>{{.Name}}</span></a>{{end}}{{end}}{{end}}
 
-{{define "suggest"}}{{range .Items}}<a role="option" href="{{.URL}}"><span>{{.Label}}</span><small>{{.Sub}}</small></a>{{end}}{{if .Q}}<a role="option" class="all" href="/search?q={{.Q}}">Search everything for {{.Q}}</a>{{end}}{{end}}
+{{define "admin-nav"}}{{$t := .Data.Tab}}<nav aria-label="Admin"><a href="/admin" {{if eq $t "home"}}aria-current="page"{{end}}>{{icon "grid"}}Overview</a>
+<h2>Library</h2><a href="/admin/sources" {{if eq $t "sources"}}aria-current="page"{{end}}>{{icon "globe"}}Sources</a><a href="/admin/documents" {{if eq $t "documents"}}aria-current="page"{{end}}>{{icon "page"}}Documents</a><a href="/admin/ocr" {{if eq $t "ocr"}}aria-current="page"{{end}}>{{icon "scan"}}Scans</a><a href="/admin/search" {{if eq $t "search"}}aria-current="page"{{end}}>{{icon "search"}}Search</a><a href="/admin/embeddings" {{if eq $t "embeddings"}}aria-current="page"{{end}}>{{icon "spark"}}Search by meaning</a>
+<h2>People</h2><a href="/admin/users" {{if eq $t "users"}}aria-current="page"{{end}}>{{icon "users"}}Users</a><a href="/admin/login" {{if eq $t "login"}}aria-current="page"{{end}}>{{icon "key"}}Sign-in</a><a href="/admin/mcp" {{if eq $t "mcp"}}aria-current="page"{{end}}>{{icon "out"}}AI apps</a>
+<h2>Server</h2><a href="/admin/storage" {{if eq $t "storage"}}aria-current="page"{{end}}>{{icon "db"}}Storage</a><a href="/admin/alerts" {{if eq $t "alerts"}}aria-current="page"{{end}}>{{icon "bell"}}Mail and alerts</a><a href="/admin/general" {{if eq $t "general"}}aria-current="page"{{end}}>{{icon "sliders"}}General</a><a href="/admin/system" {{if eq $t "system"}}aria-current="page"{{end}}>{{icon "server"}}System</a></nav>{{end}}
 
-{{define "pg"}}{{$d := .D}}<li class="r pg"><i class="sw {{paper $d.Kind}}"></i><div><a href="{{$d.URL}}" {{if or (eq $d.Status "superseded") (eq $d.Status "rescinded") (eq $d.Status "omitted")}}class="gone"{{end}}>{{$d.Title}}</a><small>{{$d.Cite}}{{if $d.Authority}}, {{$d.Authority}}{{end}}</small></div><span class="f">{{.Side}}</span></li>{{end}}
+{{define "tell"}}{{if .Flash}}<p class="tell" role="status" data-flash>{{.Flash}}</p>{{end}}{{if .FlashErr}}<p class="tell bad" role="alert" data-flash>{{.FlashErr}}</p>{{end}}{{end}}
 
-{{define "bookmark"}}<form method="post" action="/d/{{.ID}}/bookmark" data-part><button class="tx" aria-pressed="{{.On}}">{{if .On}}Saved{{else}}Save{{end}}</button></form>{{end}}
+{{define "find"}}<form class="find {{.Class}}" action="/search" method="get" role="search">{{icon "search"}}<input name="q" value="{{.Q}}" placeholder="{{.Hint}}" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search" data-suggest role="combobox" aria-expanded="false" aria-autocomplete="list">{{if .Q}}<button class="tx" type="button" data-clear>Clear</button>{{end}}<kbd aria-hidden="true">/</kbd>{{if eq .Class "big"}}<button class="btn go">Search</button>{{else}}<button class="vh">Search</button>{{end}}<div class="sug" role="listbox" aria-label="Suggestions" hidden></div></form>{{end}}
+
+{{define "suggest"}}{{range .Items}}<a role="option" href="{{.URL}}">{{icon "page"}}<span>{{.Label}}</span><small>{{.Sub}}</small></a>{{end}}{{if .Q}}<a role="option" class="all" href="/search?q={{.Q}}">{{icon "search"}}<span>Search everything for {{.Q}}</span></a>{{end}}{{end}}
+
+{{define "standing"}}{{if eq . "superseded"}}<span class="tag bad">Replaced</span>{{else if eq . "rescinded"}}<span class="tag bad">Rescinded</span>{{else if eq . "omitted"}}<span class="tag bad">Omitted</span>{{end}}{{end}}
+
+{{/* A document on one line: what kind it is, its number, its name. */}}
+{{define "row"}}{{$d := .D}}<li class="it">{{kicon $d.Kind}}{{if $d.Number}}<span class="no" title="{{$d.Cite}}">{{$d.Number}}</span>{{else}}<span class="no none">{{$d.KindName}}</span>{{end}}<span class="t"><a href="{{$d.URL}}" title="{{calm $d.Title}}">{{calm $d.Title}}</a></span>{{template "standing" $d.Status}}{{if .Law}}<span class="pill">{{$d.LawShort}}</span>{{end}}<span class="by">{{$d.Authority}}</span>{{if .Date}}<time datetime="{{$d.Date}}">{{short $d.Date}}</time>{{end}}</li>{{end}}
+
+{{/* The same document in a narrow column. */}}
+{{define "pg"}}{{$d := .D}}<li class="pg">{{kicon $d.Kind}}<div>{{with .Rel}}<small>{{.}}</small>{{end}}<a href="{{$d.URL}}">{{if $d.Number}}{{$d.Number}}{{else}}{{calm $d.Title}}{{end}}</a> {{template "standing" $d.Status}}<small>{{if $d.Number}}{{calm (trunc 90 $d.Title)}}{{else}}{{$d.Cite}}{{if $d.Authority}}, {{$d.Authority}}{{end}}{{end}}</small></div>{{with .Side}}<time>{{.}}</time>{{end}}</li>{{end}}
+
+{{define "bookmark"}}<form method="post" action="/d/{{.ID}}/bookmark" data-part><button class="tx" aria-pressed="{{.On}}">{{icon "bookmark"}}<span>{{if .On}}Saved{{else}}Save{{end}}</span></button></form>{{end}}
 
 {{define "notes"}}<div class="notes" data-part>
 {{range .Notes}}<form class="slip {{.Colour}}" id="note-{{.ID}}" method="post" action="/notes/{{.ID}}" data-quote="{{.Quote}}" data-page="{{.Page}}">
 {{if .Quote}}<q>{{trunc 400 .Quote}}</q>{{end}}<textarea name="body" rows="1" placeholder="Add a note" aria-label="Note">{{.Body}}</textarea>
 <small>{{if .Page}}<a href="#p{{.Page}}" data-goto="{{.Page}}">Page {{.Page}}</a>, {{end}}{{ago .At}}<span><button class="tx" name="action" value="save">Save</button><button class="tx" name="action" value="delete">Delete</button></span></small></form>{{end}}
-<form class="new-note" method="post" action="/d/{{.Doc.ID}}/notes"><textarea name="body" rows="2" placeholder="Write a private note{{if and .PDF (not .Notes)}}, or select text above to highlight it{{end}}" aria-label="Write a private note" required></textarea><button class="tx">Add note</button></form></div>{{end}}
+<form class="new-note" method="post" action="/d/{{.Doc.ID}}/notes"><textarea name="body" rows="2" placeholder="Write a private note{{if and .PDF (not .Notes)}}, or select text in the document to highlight it{{end}}" aria-label="Write a private note" required></textarea><button class="tx">Add note</button></form></div>{{end}}
 
 {{define "settings"}}{{$last := ""}}{{range .Groups}}{{if and $.Heads (ne .Group $last)}}{{with section .Group}}<h2>{{.}}</h2>{{end}}{{end}}{{$last = .Group}}<input type="hidden" name="_field" value="{{.Key}}">{{$off := .FromEnv}}
 <div class="set"><label for="{{.Key}}"><b>{{.Label}}</b>{{if .Help}}<small>{{.Help}}</small>{{end}}{{if .FromEnv}}<small>Set on the server, with {{.Env}}.</small>{{end}}</label>
@@ -50,4 +72,4 @@
 {{else if eq .Kind "secret"}}<span><input type="password" id="{{.Key}}" name="{{.Key}}" autocomplete="new-password" placeholder="{{if .Set}}Set. Type to replace it{{else}}Not set{{end}}" {{if $off}}disabled{{end}}>{{if and .Set (not $off)}}<label class="tick"><input type="checkbox" name="{{.Key}}.clear" value="1"> Remove it</label>{{end}}</span>
 {{else}}<input id="{{.Key}}" name="{{.Key}}" value="{{.Value}}" {{if $off}}disabled{{end}}>{{end}}</div>{{end}}{{end}}
 
-{{define "settings-form"}}<form class="sets" method="post" action="/admin/settings"><input type="hidden" name="_back" value="{{.Back}}">{{template "settings" .}}<div class="do mt"><button class="btn">Save</button></div></form>{{end}}
+{{define "settings-form"}}<form class="sets" method="post" action="/admin/settings"><input type="hidden" name="_back" value="{{.Back}}">{{template "settings" .}}<div class="do"><button class="btn">Save</button></div></form>{{end}}

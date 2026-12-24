@@ -1,8 +1,8 @@
-{{define "name"}}Scans{{end}}
-{{define "main"}}{{$d := .Data}}<h1>Reading scans</h1><div class="nums"><div><b>{{num $d.Left}}</b>{{plural $d.Left "page" "pages"}} to read</div><div><b>{{num $d.Done}}</b>read</div>{{if $d.Done}}<div><b>{{pct $d.Avg}}</b>sure on average</div>{{end}}</div>
+{{define "top"}}{{$d := .Data}}<h1>Reading scans</h1>{{end}}
+{{define "main"}}{{$d := .Data}}<div class="nums"><div><b>{{num $d.Left}}</b>{{plural $d.Left "page" "pages"}} to read</div><div><b>{{num $d.Done}}</b>read</div>{{if $d.Done}}<div><b>{{pct $d.Avg}}</b>sure on average</div>{{end}}</div>
 {{if or $d.Running $d.Queued}}<p class="f">{{$d.Running}} being read now, {{num $d.Queued}} waiting.</p>{{end}}
 <form class="do" method="post"><button class="tx" name="action" value="missing">Queue everything unread</button><button class="tx" name="action" value="low">Read pages under 70% again</button>{{if $d.Failed}}<button class="tx" name="action" value="retry">Try the failed ones again</button>{{end}}</form>
 {{template "settings-form" (dict "Groups" $d.Groups "Back" "/admin/ocr")}}
 <p class="f">This server reads {{join $d.Langs ", "}}, {{$d.Slots}} {{plural $d.Slots "page" "pages"}} at once at most.</p>
-{{if $d.Low}}<h2>Least certain pages</h2><ul>{{range $d.Low}}<li class="r pg"><i class="sw {{paper .Doc.Kind}}"></i><div><a href="{{.Doc.URL}}?page={{.Page}}&amp;file={{.SHA}}">{{trunc 100 .Doc.Title}}</a><small>Page {{.Page}}</small></div><span class="f">{{pct .Conf}}</span></li>{{end}}</ul>{{end}}
+{{if $d.Low}}<h2>Least certain pages</h2><ul>{{range $d.Low}}<li class="r pg"><div><a href="{{.Doc.URL}}?page={{.Page}}&amp;file={{.SHA}}">{{trunc 100 .Doc.Title}}</a><small>Page {{.Page}}</small></div><span class="f">{{pct .Conf}}</span></li>{{end}}</ul>{{end}}
 {{if $d.Failed}}<h2>Could not be read</h2><ul>{{range $d.Failed}}<li class="r one"><div class="mono">{{.Key}}<small>{{.Err}}</small></div></li>{{end}}</ul>{{end}}{{end}}

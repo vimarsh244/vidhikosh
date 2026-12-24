@@ -1,4 +1,4 @@
-{{define "paper"}}lilac{{end}}{{define "wide"}}wide{{end}}{{define "note"}}{{len .Data}} subjects{{end}}
-{{define "main"}}<h1>Laws</h1><ul class="places two">{{range .Data}}{{if .N}}<li><a href="/laws/{{.Law.Key}}">{{.Law.Name}}</a><span>{{num .N}}</span></li>{{end}}{{end}}</ul>
-{{$none := false}}{{range .Data}}{{if not .N}}{{$none = true}}{{end}}{{end}}{{if $none}}<h2>Nothing here yet</h2><p class="f inline">{{range .Data}}{{if not .N}}<a href="/laws/{{.Law.Key}}">{{.Law.Name}}</a>{{end}}{{end}}</p>{{end}}
-<h2>Acts and rules</h2><ul class="half">{{range .Data}}{{$l := .Law}}{{range .Acts}}<li class="r pg"><i class="sw cream"></i><div><a href="/acts/{{.Key}}">{{.Title}}</a><small>{{$l.Name}}</small></div></li>{{end}}{{end}}</ul>{{end}}
+{{define "w"}}full{{end}}
+{{define "here"}}<h1>{{icon "book"}}Laws</h1>{{end}}
+{{define "main"}}<ul class="subj">{{range .Data}}{{if or .N .Acts}}<li><a class="s" href="/laws/{{.Law.Key}}">{{.Law.Name}}<i>{{num .N}}</i></a>{{range .Acts}}<a href="/acts/{{.Key}}">{{icon "book"}}<span>{{.Title}}</span></a>{{end}}</li>{{end}}{{end}}</ul>
+{{$none := false}}{{range .Data}}{{if and (not .N) (not .Acts)}}{{$none = true}}{{end}}{{end}}{{if $none}}<p class="pad f inline">Nothing held yet for {{range .Data}}{{if and (not .N) (not .Acts)}}<a href="/laws/{{.Law.Key}}">{{.Law.Name}}</a>{{end}}{{end}}</p>{{end}}{{end}}

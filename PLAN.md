@@ -240,14 +240,14 @@ The file was 380 MB, about 3.8 GB per million pages if it scales evenly. The tex
 
 ## 8. UI
 
-**Sheets.** Every page is a sheet of coloured paper on a desk. A link opens its page as the next sheet to the right, and the ones before it stay beside it, with their names down their edges, so the way back is always in view. On a phone the sheets are swiped. The colour says what a thing is: yellow a notification, pink a circular, green a judgment, cream the law, lilac a subject, blue the due dates, manila a client's notice, grey the admin. There is no top bar and there are no cards; a narrow bar at the edge has Search, Due dates, Saved and the Index. Light by default, with dark and OLED themes, good on phones, keyboard first (`/` to search, Esc to close the last sheet, arrows to move between them). Martel for headings and the text of the law, Mukta for the rest; both have Latin and Devanagari and are self-hosted.
+**A quiet desk.** The page is a plain, pale desk with a lot of room. White is kept for what is worked on: the search field, the toolbar and the paper. One line at the top holds the name, a search button and the menu; there is no side menu, except in admin. Black on grey; colour only where it means something, which is near or late (amber and red), replaced (red) and found or highlighted (yellow). In lists every document is one line: a small drawing of its kind, its official number, its name, who issued it. `Ctrl K` (`⌘ K` on a Mac) opens a menu that finds any document or page. Other keys: `/` to search, `j` and `k` through results, Esc to close. Light by default, with dark and black themes. On a phone the menu slides in and each line becomes two. Geist throughout, with Mukta for Devanagari, both self-hosted.
 
-Every page is also a full page of its own: addresses can be shared, a reload brings the sheets back, and reading and searching work without JavaScript.
+Every page has its own address, and reading and searching work without JavaScript. Browsers that can fetch a page ahead do so while the pointer rests on its link (`static/ahead.json`).
 
-- **Today:** search first, then the next due dates, what came in by day, and what was being read. Long daily cause lists are folded.
-- **Search:** the filters are a sentence, such as "In GST, circulars, from 2026, newest first".
-- **Document:** the original, its clean text, or both. A stamp at the top says when a later document replaces it, with a link to see what changed. Notes, connected documents and the details follow below.
-- **Law:** a sheet for each subject; Act → section → every notification, circular, ruling and judgment touching it.
+- **Home:** one question and one search box, then two short lists: what is due next and what is new. What changed in saved documents and searches comes first when there is any.
+- **Search:** the words, a row of filters, then results with the passage that matched.
+- **Document:** the original, its clean text, or both. A line at the top says when a later document replaces or amends it, with a link to see what changed. Notes, connected documents and the details are beside it.
+- **Law:** a page for each subject, by month; Act → section → every notification, circular, ruling and judgment touching it, with the sections before and after.
 - **Compare:** two versions of a rule side by side.
 - **Calendar:** due dates with extensions linked to the notification that granted them.
 - **HSN / SAC lookup.**
