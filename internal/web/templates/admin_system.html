@@ -1,4 +1,6 @@
-{{define "main"}}{{$d := .Data}}<h1>System</h1><div class="nums"><div><b>{{$d.Up}}</b>running</div><div><b>{{bytes $d.Mem}}</b>of memory</div></div>
+{{define "w"}}mid wide{{end}}
+{{define "top"}}{{$d := .Data}}<h1>System</h1>{{end}}
+{{define "main"}}{{$d := .Data}}<div class="nums"><div><b>{{$d.Up}}</b>running</div><div><b>{{bytes $d.Mem}}</b>of memory</div></div>
 <h2>Work</h2>{{if $d.Kinds}}<div class="scroll"><table class="stack"><thead><tr><th>Job</th><th>State</th><th class="n">How many</th></tr></thead><tbody>{{range $d.Kinds}}<tr><td class="main">{{jobName .Kind}}</td><td class="st {{if eq .State "failed"}}bad{{end}}">{{if eq .State "queued"}}Waiting{{else}}{{upfirst .State}}{{end}}</td><td class="n m" data-r="{{plural .N "item" "items"}}">{{num .N}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="f">Nothing to do.</p>{{end}}
 {{if $d.Running}}<h2>Going on now</h2><ul>{{range $d.Running}}<li class="r"><span>{{ago .At}}</span><div>{{jobName .Kind}}<small>{{trunc 90 .Key}}</small></div></li>{{end}}</ul>{{end}}
 {{if $d.Failed}}<h2 id="failed">Failed</h2><form class="do" method="post"><button class="tx" name="action" value="retry">Try them all again</button><button class="tx" name="action" value="clear" data-confirm="Forget every failed job?">Forget them</button></form><ul>{{range $d.Failed}}<li class="r"><span>{{ago .At}}</span><div>{{jobName .Kind}}<small>{{plainErr .Err}}</small><small>{{trunc 90 .Key}}</small></div></li>{{end}}</ul>{{end}}
