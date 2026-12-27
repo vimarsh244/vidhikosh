@@ -1,0 +1,4 @@
+{"prefetch":[{"where":{"and":[
+  {"href_matches":["/","/calendar","/hsn","/laws","/laws/:law","/sources","/acts/*","/d/:id/:name"]},
+  {"not":{"href_matches":"/d/:id/edit"}}]},
+ "eagerness":"moderate"}]}

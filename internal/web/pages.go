@@ -30,7 +30,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /search", s.reader(s.search))
 	m.HandleFunc("GET /d/{id}/{slug}", s.reader(s.document))
 	m.HandleFunc("GET /d/{id}", s.reader(s.document))
-	m.HandleFunc("GET /index", s.reader(s.index))
+	m.Handle("GET /index", http.RedirectHandler("/", http.StatusSeeOther)) // a page of an earlier design
 	m.HandleFunc("GET /files/{sha}", s.reader(s.file))
 	m.HandleFunc("GET /api/suggest", s.reader(s.suggest))
 	m.HandleFunc("GET /api/text/{sha}", s.reader(s.apiText))
@@ -101,67 +101,19 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		}
 		gone = s.replacedMarks(ctx, u.ID, now.AddDate(0, 0, -30).Format("2006-01-02"))
 	}
-	days, more := homeDays(latest, 14)
-	s.render(w, r, "home", s.page(r, "Today", "home", map[string]any{"Date": now.Format("Mon 2 January"), "Days": days, "More": more, "From": from, "Week": week, "Ahead": dueAhead(due, now, 5), "Total": total, "Fresh": fresh, "Gone": gone, "Setup": total == 0 && userOf(r).IsAdmin()}))
+	s.render(w, r, "home", s.page(r, "", "home", map[string]any{"New": newest(latest, 6), "Due": due[:min(len(due), 6)], "From": from, "Week": week, "Total": total, "Fresh": fresh, "Gone": gone, "Setup": total == 0 && userOf(r).IsAdmin()}))
 }
 
-// homeDay is a day on Today. Pronouncement lists are kept apart: there
-// are many each day and few people need them.
-type homeDay struct {
-	Date        string
-	Docs, Lists []library.Document
-}
-
-func homeDays(gs []library.DayGroup, limit int) (out []homeDay, more bool) {
-	n := 0
+// newest are the latest documents for the home page. Pronouncement lists are
+// left out: there are many each day and few people need them.
+func newest(gs []library.DayGroup, limit int) (out []library.Document) {
 	for _, g := range gs {
-		if n >= limit {
-			return out, true
-		}
-		h := homeDay{Date: g.Date}
 		for _, l := range g.ByLaw() {
 			for _, d := range l.Docs {
-				if d.Kind == "cause-list" {
-					h.Lists = append(h.Lists, d)
-				} else {
-					h.Docs = append(h.Docs, d)
+				if d.Kind != "cause-list" && len(out) < limit {
+					out = append(out, d)
 				}
 			}
-		}
-		n += len(h.Docs)
-		out = append(out, h)
-	}
-	return out, false
-}
-
-// dueDay is a day with something due on it.
-type dueDay struct {
-	Date, Weekday, Month, M string
-	Day, In, More           int
-	Items                   []library.DueDate
-}
-
-// dueAhead gathers dates by day, for the first days that have any.
-func dueAhead(due []library.DueDate, now time.Time, days int) []dueDay {
-	const show = 3
-	today, _ := time.Parse("2006-01-02", now.Format("2006-01-02"))
-	var out []dueDay
-	for _, d := range due {
-		if len(out) == 0 || out[len(out)-1].Date != d.On {
-			t, err := time.Parse("2006-01-02", d.On)
-			if err != nil {
-				continue
-			}
-			if len(out) == days {
-				break
-			}
-			out = append(out, dueDay{Date: d.On, Weekday: t.Format("Monday"), Month: t.Format("January"), M: t.Format("2006-01"), Day: t.Day(), In: int(t.Sub(today).Hours() / 24)})
-		}
-		x := &out[len(out)-1]
-		if len(x.Items) < show {
-			x.Items = append(x.Items, d)
-		} else {
-			x.More++
 		}
 	}
 	return out
@@ -586,7 +538,7 @@ func (s *Server) law(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.render(w, r, "law", s.page(r, model.LawName(key), "laws", map[string]any{"Law": key, "Kinds": kinds, "Days": days, "Acts": library.ActsOf(key)}))
+	s.render(w, r, "law", s.page(r, model.LawName(key), "laws", map[string]any{"Law": key, "Kinds": kinds, "Months": byMonth(days), "Acts": library.ActsOf(key)}))
 }
 
 var reNumber = regexp.MustCompile(`^\d+[A-Za-z]{0,3}$`)
@@ -669,7 +621,7 @@ func (s *Server) section(w http.ResponseWriter, r *http.Request) {
 	if a.Kind == "rule" {
 		word = "Rule"
 	}
-	var shown library.Provision
+	var shown, prev, next library.Provision
 	var text []clause
 	if len(vers) > 0 {
 		shown = vers[0]
@@ -680,12 +632,19 @@ func (s *Server) section(w http.ResponseWriter, r *http.Request) {
 		}
 		all, _ := s.App.Lib.Provisions(r.Context(), a.Key)
 		held := map[string]bool{}
-		for _, x := range all {
-			held[strings.ToLower(x.Number)] = !strings.EqualFold(x.Number, num)
+		for i, x := range all {
+			here := strings.EqualFold(x.Number, num)
+			held[strings.ToLower(x.Number)] = !here
+			if here && i > 0 {
+				prev = all[i-1]
+			}
+			if here && i+1 < len(all) {
+				next = all[i+1]
+			}
 		}
 		text = clauses(shown.Body, a.Key, word, held)
 	}
-	s.render(w, r, "section", s.page(r, word+" "+strings.ToUpper(num)+", "+a.Short, "laws", map[string]any{"Act": a, "Num": strings.ToUpper(num), "Word": word, "Groups": groups, "Versions": vers, "Shown": shown, "Text": text, "Total": len(docs)}))
+	s.render(w, r, "section", s.page(r, word+" "+strings.ToUpper(num)+", "+a.Short, "laws", map[string]any{"Act": a, "Num": strings.ToUpper(num), "Word": word, "Groups": groups, "Versions": vers, "Shown": shown, "Text": text, "Total": len(docs), "Prev": prev, "Next": next}))
 }
 
 func (s *Server) compare(w http.ResponseWriter, r *http.Request) {
@@ -1114,7 +1073,7 @@ func (s *Server) saveDoc(w http.ResponseWriter, r *http.Request) {
 func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/manifest+json")
 	n := s.App.Settings.Get("site.name")
-	s.json(w, 200, map[string]any{"name": n, "short_name": n, "start_url": "/", "display": "standalone", "background_color": "#1b2647", "theme_color": "#121a33",
+	s.json(w, 200, map[string]any{"name": n, "short_name": n, "start_url": "/", "display": "standalone", "background_color": "#ffffff", "theme_color": "#f6f6f7",
 		"icons": []map[string]string{{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"}}})
 }
 

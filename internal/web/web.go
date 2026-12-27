@@ -50,6 +50,7 @@ type Server struct {
 	held  lately[map[string]holding]
 	byLaw lately[[]library.Count]
 	cited lately[[]library.SectionCount]
+	count lately[int]
 }
 
 // New builds the handler.
@@ -133,18 +134,25 @@ func (s *Server) funcs() template.FuncMap {
 			}
 			return strings.ToUpper(s[:1]) + s[1:]
 		},
-		"calm":    model.Calm,
-		"laws":    func() []model.Law { return model.Laws },
-		"kinds":   func() []model.Kind { return model.Kinds },
-		"date":    niceDate,
-		"day":     func(d string) string { return dayLabel(d, time.Now().In(s.App.Settings.Location())) },
-		"dayname": func(d string) string { return dayName(d, time.Now().In(s.App.Settings.Location())) },
-		"daydate": func(d string) string { return dayDate(d, time.Now().In(s.App.Settings.Location())) },
-		"ago":     ago,
-		"short":   func(d string) string { return shortDate(d, time.Now().In(s.App.Settings.Location())) },
+		"calm":  model.Calm,
+		"laws":  func() []model.Law { return model.Laws },
+		"kinds": func() []model.Kind { return model.Kinds },
+		"date":  niceDate,
+		"day":   func(d string) string { return dayLabel(d, time.Now().In(s.App.Settings.Location())) },
+		"ago":   ago,
+		"short": func(d string) string { return shortDate(d, time.Now().In(s.App.Settings.Location())) },
+		"month": monthOf,
+		"slim": func(d string) string { // beside words that already say how far off it is
+			if t, err := time.Parse("2006-01-02", d); err == nil {
+				return t.Format("2 Jan")
+			}
+			return d
+		},
 		"when":    func(d string) moment { return whenIs(d, time.Now().In(s.App.Settings.Location())) },
-		"paper":   paperOf,
 		"size":    sizeOf,
+		"icon":    icon,
+		"kicon":   kindIcon,
+		"dial":    func(d string) template.HTML { return dial(d, time.Now().In(s.App.Settings.Location())) },
 		"first":   first,
 		"browser": browserOf, "plainErr": plainErr, "inFours": inFours, "showSections": showSections, "docState": docState, "jobName": jobName, "noticeForm": noticeForm,
 		"section": func(g string) string {
@@ -255,29 +263,6 @@ func dayLabel(s string, now time.Time) string {
 	return t.Format("2 Jan 2006")
 }
 
-// dayName and dayDate are the two halves of a day's heading.
-func dayName(s string, now time.Time) string {
-	if l := dayLabel(s, now); l == "Today" || l == "Yesterday" || l == "Tomorrow" {
-		return l
-	}
-	t, err := time.Parse("2006-01-02", s)
-	if err != nil {
-		return s
-	}
-	return t.Format("Monday")
-}
-
-func dayDate(s string, now time.Time) string {
-	t, err := time.Parse("2006-01-02", s)
-	if err != nil {
-		return ""
-	}
-	if t.Year() == now.Year() {
-		return t.Format("2 January")
-	}
-	return t.Format("2 January 2006")
-}
-
 func ago(t time.Time) string {
 	if t.IsZero() {
 		return "never"
@@ -386,6 +371,9 @@ type Page struct {
 	Data     any
 	R        *http.Request
 	Base     string
+	// What the side menu shows beside its names.
+	Waiting, Soon int
+	Views         []savedSearch
 }
 
 type ctxKey int
@@ -410,7 +398,31 @@ func (s *Server) page(r *http.Request, title, nav string, data any) Page {
 	if nav != "search" {
 		p.Query = ""
 	}
+	if r.Method == http.MethodGet && nav != "login" {
+		s.menuCounts(r.Context(), &p)
+	}
 	return p
+}
+
+// menuCounts are the numbers beside names in the menu. A failure leaves the
+// menu without a number, which is no reason to lose the page.
+func (s *Server) menuCounts(ctx context.Context, p *Page) {
+	count := func(key, query string, args ...any) int {
+		n, _ := s.count.get(key, func() (n int, err error) {
+			err = s.App.DB.Read().QueryRowContext(ctx, query, args...).Scan(&n)
+			return n, err
+		})
+		return n
+	}
+	now := time.Now().In(s.App.Settings.Location())
+	p.Soon = count("soon", `SELECT count(*) FROM due_dates WHERE due_on BETWEEN ? AND ?`, now.Format("2006-01-02"), now.AddDate(0, 0, 3).Format("2006-01-02"))
+	if p.User.CanEdit() {
+		p.Waiting = count("waiting", `SELECT (SELECT count(*) FROM human_queue WHERE state='open')+(SELECT count(*) FROM documents WHERE state='review')`)
+	}
+	if p.User != nil && p.User.ID != 0 {
+		p.Views, _ = s.savedSearches(ctx, p.User.ID, false)
+		p.Views = p.Views[:min(len(p.Views), 8)]
+	}
 }
 
 // render writes a page.
@@ -442,12 +454,15 @@ func (s *Server) renderStatus(w http.ResponseWriter, r *http.Request, status int
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Speculation-Rules", `"/static/ahead.json?v=`+s.asset["ahead.json"]+`"`)
 	w.WriteHeader(status)
 	w.Write(b.Bytes())
 }
 
-// ahead reports whether a page is fetched before anyone asked for it, as
-// app.js does while the pointer rests on a link.
+// ahead reports whether a page is fetched before anyone asked for it. Browsers
+// that know static/ahead.json do so while the pointer rests on a link, so by
+// the click most of the wait is over. It lists only pages that stay the same
+// however often they are read; searches are left out, as they are remembered.
 func ahead(r *http.Request) bool {
 	return strings.HasPrefix(r.Header.Get("Sec-Purpose"), "prefetch") || r.Header.Get("Purpose") == "prefetch"
 }
@@ -501,7 +516,7 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, context.Canceled):
 		return
 	case errors.Is(err, library.ErrNotFound):
-		status, title, text = 404, "There is no such sheet", "It may have been removed, or the address has a mistake in it."
+		status, title, text = 404, "Page not found", "It may have been removed, or the address has a mistake in it."
 	case errors.Is(err, db.ErrReadOnly), errors.Is(err, db.ErrNotOpen):
 		status, title, text = 503, "One moment", "That cannot be done just now. Try again in a little while."
 		w.Header().Set("Retry-After", "5")
@@ -594,6 +609,9 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/wasm")
 	case ".gz":
 		w.Header().Set("Content-Type", "application/octet-stream")
+	}
+	if p == "ahead.json" { // the browser takes the rules only under this type
+		w.Header().Set("Content-Type", "application/speculationrules+json")
 	}
 	f, err := staticFS.Open("static/" + p)
 	if err != nil {

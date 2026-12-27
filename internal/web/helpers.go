@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"html/template"
-	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
@@ -15,23 +14,7 @@ import (
 	"github.com/vimarsh244/vidhikosh/internal/notices"
 )
 
-// paperOf is the colour of paper a document is shown on. The colour says what
-// it is before the words do.
-func paperOf(kind string) string {
-	switch kind {
-	case "notification", "public-notice", "trade-notice", "gazette", "order":
-		return "yellow"
-	case "circular", "master-circular", "master-direction", "instruction", "advisory", "press-release", "guidance":
-		return "pink"
-	case "judgment", "advance-ruling", "cause-list":
-		return "green"
-	case "act", "rules", "regulation":
-		return "cream"
-	}
-	return "white"
-}
-
-// sizeOf keeps a very long official title from filling the sheet.
+// sizeOf keeps a very long official title from filling the page.
 func sizeOf(title string) string {
 	switch n := len([]rune(title)); {
 	case n > 190:
@@ -52,6 +35,30 @@ func shortDate(s string, now time.Time) string {
 		return t.Format("2 Jan")
 	}
 	return t.Format("2 Jan 2006")
+}
+
+// byMonth joins days into months. One subject rarely has more than a document or
+// two in a day, so on its page a heading for each day would be mostly headings.
+func byMonth(days []library.DayGroup) []library.DayGroup {
+	var out []library.DayGroup
+	for _, d := range days {
+		if n := len(out); n > 0 && len(d.Date) > 6 && strings.HasPrefix(out[n-1].Date, d.Date[:7]) {
+			out[n-1].Docs = append(out[n-1].Docs, d.Docs...)
+		} else {
+			d.Docs = append(d.Docs[:0:0], d.Docs...)
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// monthOf writes the month of a date, such as "December 2026".
+func monthOf(s string) string {
+	t, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return s
+	}
+	return t.Format("January 2006")
 }
 
 // moment is a due date as people think of it.
@@ -222,31 +229,6 @@ func inFours(s string) []string {
 		out, s = append(out, s[:4]), s[4:]
 	}
 	return append(out, s)
-}
-
-// index is the sheet that leads everywhere.
-func (s *Server) index(w http.ResponseWriter, r *http.Request) {
-	ctx, u := r.Context(), userOf(r)
-	now := time.Now().In(s.App.Settings.Location())
-	n := map[string]int{}
-	q := func(k, sql string, args ...any) {
-		var x int
-		s.App.DB.Read().QueryRowContext(ctx, sql, args...).Scan(&x)
-		n[k] = x
-	}
-	q("docs", `SELECT count(*) FROM documents WHERE hidden=0 AND state<>'skipped'`)
-	q("due", `SELECT count(*) FROM due_dates WHERE due_on BETWEEN ? AND ?`, now.Format("2006-01-02"), now.AddDate(0, 1, -now.Day()).Format("2006-01-02"))
-	q("sources", `SELECT count(*) FROM sources WHERE enabled=1`)
-	if u != nil && u.ID != 0 {
-		q("saved", `SELECT count(*) FROM bookmarks WHERE user_id=?`, u.ID)
-	}
-	if u.CanEdit() {
-		q("inbox", `SELECT (SELECT count(*) FROM human_queue WHERE state='open')+(SELECT count(*) FROM documents WHERE state='review')`)
-	}
-	if u.IsAdmin() {
-		q("trouble", `SELECT count(*) FROM sources WHERE enabled=1 AND (alarm<>'' OR last_error<>'')`)
-	}
-	s.render(w, r, "index", s.page(r, "Index", "index", n))
 }
 
 // replacedMarks are documents a person saved that have since been replaced.

@@ -31,25 +31,25 @@ func TestWhyReadOnly(t *testing.T) {
 	}
 }
 
-func TestBar(t *testing.T) {
+func TestMenu(t *testing.T) {
 	x := newSite(t)
-	bar := func() string {
+	menu := func() string {
 		_, body := x.get("/laws")
-		_, body, _ = strings.Cut(body, `<nav id="bar"`)
-		body, _, _ = strings.Cut(body, "</nav>")
+		_, body, _ = strings.Cut(body, `<aside class="rail"`)
+		body, _, _ = strings.Cut(body, "</aside>")
 		return body
 	}
 	for _, c := range []struct {
 		role    string
 		has, no []string
 	}{
-		{"viewer", []string{"/laws", "/hsn", "/compare", "/saved", "/sources", "/index", "/account"}, []string{"/inbox", "/admin", "/logout"}},
+		{"viewer", []string{"/laws", "/hsn", "/compare", "/saved", "/sources", "/account", "/logout"}, []string{"/inbox", "/admin"}},
 		{"editor", []string{"/inbox", "/account"}, []string{"/admin"}},
-		{"admin", []string{"/inbox", "/admin", "/account"}, []string{"/logout"}},
+		{"admin", []string{"/inbox", "/admin", "/account"}, nil},
 	} {
 		x.c = x.browser()
 		x.user(c.role+"@firm.example", c.role)
-		b := bar()
+		b := menu()
 		for _, u := range c.has {
 			if !strings.Contains(b, `"`+u+`"`) {
 				t.Errorf("%s: no %s", c.role, u)

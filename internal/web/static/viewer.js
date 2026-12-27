@@ -1,10 +1,9 @@
 // Document viewer: PDF.js pages drawn as they come into view, a text layer for
 // selecting, word boxes for scans, find, highlights, and reading a scanned page
 // on this device while the server's own reading is on its way.
-// It works inside one sheet, so two documents can be open side by side.
 export async function mount(el, { toast, part, narrow }) {
   const $ = (s, r = el) => r.querySelector(s), $$ = (s, r = el) => [...r.querySelectorAll(s)];
-  const set = el.dataset, sheet = el.closest(".sheet"), scroller = el.closest(".b"), box0 = $(".pages"), sha = set.sha;
+  const set = el.dataset, home = el.closest("main"), box0 = $(".pages"), sha = set.sha;
   const off = new AbortController(), signal = off.signal;
   const lib = await import(set.lib);
   lib.GlobalWorkerOptions.workerSrc = set.worker;
@@ -189,7 +188,7 @@ export async function mount(el, { toast, part, narrow }) {
     $$(".hl", p.sheet).forEach(x => x.remove());
     const re = pattern();
     if (re) ranges(p, re).forEach(r => box(p, r, "find"));
-    for (const n of $$(".slip[data-quote]", sheet)) {
+    for (const n of $$(".slip[data-quote]", home)) {
       if (+n.dataset.page !== p.n || !n.dataset.quote) continue;
       const [r] = ranges(p, new RegExp(n.dataset.quote.trim().split(/\s+/).map(re_).join("\\s*"), "giu"));
       if (r) box(p, r, ["yellow", "green", "blue", "pink"].find(c => n.classList.contains(c)) || "yellow");
@@ -213,14 +212,14 @@ export async function mount(el, { toast, part, narrow }) {
     at = (at + d + matches.length) % matches.length;
     go(matches[at].n, true);
   }
-  const jump = (t, space) => { scroller.scrollTop += t.getBoundingClientRect().top - scroller.getBoundingClientRect().top - space; };
-  const bar = () => $(".tools").offsetHeight + 14;
+  const jump = (t, space) => scrollBy(0, t.getBoundingClientRect().top - space);
+  const bar = () => (document.querySelector(".bar")?.getBoundingClientRect().bottom || 0) + $(".tools").offsetHeight + 14;
   function go(n, hit) {
     n = Math.max(1, Math.min(count, n));
     const p = pages[n - 1];
     if (!p) return;
     jump(p.row, bar()); current = n; show();
-    const seek = () => { const m = hit && $(view === "Text" ? "mark" : ".hl.find", p.row); if (m) jump(m, scroller.clientHeight * .4); };
+    const seek = () => { const m = hit && $(view === "Text" ? "mark" : ".hl.find", p.row); if (m) jump(m, innerHeight * .4); };
     if (view === "Text") seek(); else Promise.resolve(draw(p)).then(seek);
   }
   const no = $(".pn");
@@ -273,7 +272,7 @@ export async function mount(el, { toast, part, narrow }) {
         p.words = null; text(k + 1);
         if (p.drawn) { p.drawn = 0; draw(p); }
       });
-      const n = info.filter(i => i.needs_ocr).length, note = $("[data-ocrnote]", sheet);
+      const n = info.filter(i => i.needs_ocr).length, note = $("[data-ocrnote]", home);
       if (note) { if (!n) note.remove(); else note.textContent = `This is a scan. ${n} ${n === 1 ? "page is" : "pages are"} still being read, so searching inside it may miss words.`; }
     }
     polling = setTimeout(poll, 10000);
@@ -281,25 +280,24 @@ export async function mount(el, { toast, part, narrow }) {
   if (info.some(i => i.needs_ocr)) polling = setTimeout(poll, 8000);
 
   // What is on screen decides what is drawn.
-  const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && draw(pages[e.target.dataset.n - 1])), { root: scroller, rootMargin: "700px 0px" });
+  const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && draw(pages[e.target.dataset.n - 1])), { rootMargin: "700px 0px" });
   pages.forEach(p => io.observe(p.row));
   function where() {
-    const y = scroller.getBoundingClientRect().top + scroller.clientHeight * .4;
+    const y = innerHeight * .4;
     const p = pages.find(p => p.row.getBoundingClientRect().bottom > y) || pages.at(-1);
     if (p && p.n !== current) { current = p.n; show(); device(p); tidy(); }
   }
   let tick;
-  scroller.addEventListener("scroll", () => { tick ||= requestAnimationFrame(() => { tick = 0; where(); }); }, { passive: true, signal });
+  addEventListener("scroll", () => { tick ||= requestAnimationFrame(() => { tick = 0; where(); }); }, { passive: true, signal });
 
-  const redraw = (stay) => { const keep = current; lay(); pages.forEach(p => p.drawn = 0); if (!stay && scroller.scrollTop > 0 && keep > 1) go(keep); pages.slice(Math.max(0, keep - 2), keep + 2).forEach(draw); };
+  const redraw = (stay) => { const keep = current; lay(); pages.forEach(p => p.drawn = 0); if (!stay && scrollY > 0 && keep > 1) go(keep); pages.slice(Math.max(0, keep - 2), keep + 2).forEach(draw); };
   function setView(v, stay) {
     view = v; set.v = v;
     $$(".tools [data-v]").forEach(b => { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-pressed", b.dataset.v === v); });
-    sheet.classList.toggle("wide", v === "Both");
     redraw(stay);
-    if (!stay) { try { localStorage.setItem("vk-view", v); } catch { } el.dispatchEvent(new CustomEvent("vk:fit", { bubbles: true })); }
+    if (!stay) try { localStorage.setItem("vk-view", v); } catch { }
   }
-  // Zooming passes through the size that fits the sheet.
+  // Zooming passes through the size that fits the page.
   const zoom = (d) => {
     const f = fit(), was = scale || f, now = Math.max(.3, Math.min(5, was * (d > 0 ? 1.25 : .8)));
     scale = (was < f - .01 && now > f) || (was > f + .01 && now < f) || Math.abs(now - f) < .04 * f ? 0 : now;
@@ -316,7 +314,7 @@ export async function mount(el, { toast, part, narrow }) {
   find.addEventListener("input", () => { clearTimeout(ft); ft = setTimeout(() => search(find.value, true), 200); }, { signal });
   find.addEventListener("keydown", e => { if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); next(-1); } }, { signal });
   $(".fi").addEventListener("submit", e => { e.preventDefault(); e.stopPropagation(); next(1); }, { signal });
-  sheet.addEventListener("vk:part", () => pages.forEach(p => p.drawn && paint(p)), { signal });
+  home.addEventListener("vk:part", () => pages.forEach(p => p.drawn && paint(p)), { signal });
   let lastW = 0, rs;
   const ro = new ResizeObserver(() => { const w = box0.clientWidth; if (!w || Math.abs(w - lastW) < 6) return; const was = lastW; lastW = w; clearTimeout(rs); rs = setTimeout(() => { if (was && !scale) redraw(); else pages.slice(Math.max(0, current - 2), current + 2).forEach(draw); }, was ? 160 : 0); });
   ro.observe(box0);
@@ -326,7 +324,7 @@ export async function mount(el, { toast, part, narrow }) {
   const unpick = () => { pick?.remove(); pick = null; };
   document.addEventListener("selectionchange", () => { if (pick && getSelection().isCollapsed) unpick(); }, { signal });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && pick) { e.preventDefault(); getSelection().removeAllRanges(); unpick(); } }, { signal, capture: true });
-  scroller.addEventListener("scroll", unpick, { signal, passive: true });
+  addEventListener("scroll", unpick, { signal, passive: true });
   document.addEventListener("pointerup", (e) => {
     if (e.target.closest?.(".selbar")) return;
     setTimeout(() => {
@@ -344,13 +342,13 @@ export async function mount(el, { toast, part, narrow }) {
         x.style.background = { yellow: "#ffe96b", green: "#b5e8a8", blue: "#b3d7ff", pink: "#ffbfd8" }[c];
         x.onclick = () => {
           s.removeAllRanges(); unpick();
-          part(`/d/${set.doc}/notes`, new URLSearchParams({ quote: t, page: row.dataset.n, colour: c, body: "" }), $(".notes", sheet)).then(() => toast("Highlighted, and kept under Your notes"), () => toast("That was not saved. Try again.", true));
+          part(`/d/${set.doc}/notes`, new URLSearchParams({ quote: t, page: row.dataset.n, colour: c, body: "" }), $(".notes", home)).then(() => toast("Highlighted, and kept under Your notes"), () => toast("That was not saved. Try again.", true));
         };
         pick.append(x);
       }
       const cp = document.createElement("button");
       cp.type = "button"; cp.textContent = "Copy with page";
-      cp.onclick = async () => { try { await navigator.clipboard.writeText(`“${t}” (${$("h1", sheet).textContent.trim()}, p. ${row.dataset.n})`); toast("Copied"); } catch { } unpick(); };
+      cp.onclick = async () => { try { await navigator.clipboard.writeText(`“${t}” (${$("h1", home).textContent.trim()}, p. ${row.dataset.n})`); toast("Copied"); } catch { } unpick(); };
       pick.append(cp);
       document.body.append(pick);
       pick.style.left = Math.max(8, Math.min(innerWidth - pick.offsetWidth - 8, b.left + b.width / 2 - pick.offsetWidth / 2)) + "px";

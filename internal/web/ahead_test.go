@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -10,11 +11,11 @@ import (
 	"time"
 )
 
-// ahead fetches a page the way app.js does while the pointer rests on a link.
+// ahead fetches a page the way a browser does while the pointer rests on a link.
 func (x *site) ahead(u string) *http.Response {
 	x.t.Helper()
 	r, _ := http.NewRequest("GET", x.srv.URL+u, nil)
-	r.Header.Set("Purpose", "prefetch")
+	r.Header.Set("Sec-Purpose", "prefetch")
 	res, err := x.c.Do(r)
 	if err != nil {
 		x.t.Fatal(err)
@@ -33,6 +34,13 @@ func TestFetchedAhead(t *testing.T) {
 	x.ahead("/laws")
 	if _, body := x.get("/laws"); !strings.Contains(body, "Saved.") {
 		t.Error("a page fetched ahead used up the message")
+	}
+
+	// The rules that say what to fetch ahead reach the browser.
+	r, _ := x.get("/laws")
+	rules := strings.Trim(r.Header.Get("Speculation-Rules"), `"`)
+	if r, body := x.get(rules); r.StatusCode != 200 || r.Header.Get("Content-Type") != "application/speculationrules+json" || !json.Valid([]byte(body)) {
+		t.Errorf("rules at %q: %d, %s", rules, r.StatusCode, r.Header.Get("Content-Type"))
 	}
 
 	// Only searches people make are remembered.
