@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,7 +31,9 @@ type Provision struct {
 // ProvisionSource gives the current text of Acts. The app keeps a version each
 // time the text changes.
 type ProvisionSource interface {
-	LoadProvisions(ctx context.Context, e *Env, emit func(ActText, Provision) error) error
+	// LoadProvisions goes on from where an earlier run stopped, or from the
+	// start if from is empty. With an error it returns where it stopped.
+	LoadProvisions(ctx context.Context, e *Env, from string, emit func(ActText, Provision) error) (next string, err error)
 }
 
 // cbicActs reads sections and rules, one small page each, from CBIC's portal.
@@ -86,7 +90,34 @@ type cbicChapter struct {
 	Name string `json:"chapterName"`
 }
 
-func (cbicActs) LoadProvisions(ctx context.Context, e *Env, emit func(ActText, Provision) error) error {
+// startAt finds where a run goes on: the Act's place in cbicTexts, and the
+// section to read first, or 0 for its first one.
+func (cbicActs) startAt(from string) (act, section int) {
+	slug, id, _ := strings.Cut(from, "/")
+	for i, a := range cbicTexts {
+		if a.Slug == slug {
+			section, _ = strconv.Atoi(id)
+			return i, section
+		}
+	}
+	return 0, 0
+}
+
+func (c cbicActs) LoadProvisions(ctx context.Context, e *Env, from string, emit func(ActText, Provision) error) (string, error) {
+	first, section := c.startAt(from)
+	for _, a := range cbicTexts[first:] {
+		id, err := c.load(ctx, e, a.id, a.ActText, section, emit)
+		if err != nil {
+			return a.Slug + "/" + strconv.Itoa(id), err
+		}
+		section = 0
+	}
+	return "", nil
+}
+
+// load reads one Act, from a section on. With an error it returns the section
+// it had come to.
+func (cbicActs) load(ctx context.Context, e *Env, act int, a ActText, from int, emit func(ActText, Provision) error) (int, error) {
 	s := e.Client.Session()
 	get := func(p string, into any) error {
 		r, err := s.Get(ctx, cbicAPI+p)
@@ -101,75 +132,88 @@ func (cbicActs) LoadProvisions(ctx context.Context, e *Env, emit func(ActText, P
 		}
 		return nil
 	}
-	for _, a := range cbicTexts {
-		a.URL = "https://taxinformation.cbic.gov.in/"
-		type sec struct {
-			cbicSection
-			chapter string
+	a.URL = "https://taxinformation.cbic.gov.in/"
+	type sec struct {
+		cbicSection
+		chapter string
+	}
+	var secs []sec
+	var chapters []cbicChapter
+	if a.Kind == "act" {
+		if err := get("cbic-act-chapter-msts/chapterListByActId/"+strconv.Itoa(act), &chapters); err != nil {
+			return from, err
 		}
-		var secs []sec
-		var chapters []cbicChapter
-		if a.Kind == "act" {
-			if err := get("cbic-act-chapter-msts/chapterListByActId/"+strconv.Itoa(a.id), &chapters); err != nil {
-				return err
-			}
-			for _, c := range chapters {
-				var ss []cbicSection
-				if err := get("cbic-act-section-msts/findByChapterId/"+strconv.Itoa(c.ID), &ss); err != nil {
-					return err
-				}
-				for _, x := range ss {
-					secs = append(secs, sec{x, model.Clean(c.No + " " + c.Name)})
-				}
-			}
-		} else {
-			if err := get("cbic-rule-chapter-msts/findChapterByRuleId/"+strconv.Itoa(a.id), &chapters); err != nil {
-				return err
-			}
-			names := map[int]string{}
-			for _, c := range chapters {
-				names[c.ID] = model.Clean(c.No + " " + c.Name)
-			}
+		for _, c := range chapters {
 			var ss []cbicSection
-			if err := get("cbic-rule-section-msts/findSectionByRuleId/"+strconv.Itoa(a.id), &ss); err != nil {
-				return err
+			if err := get("cbic-act-section-msts/findByChapterId/"+strconv.Itoa(c.ID), &ss); err != nil {
+				return from, err
 			}
 			for _, x := range ss {
-				ch := ""
-				if x.Chapter != nil {
-					ch = names[x.Chapter.ID]
-				}
-				secs = append(secs, sec{x, ch})
+				secs = append(secs, sec{x, model.Clean(c.No + " " + c.Name)})
 			}
 		}
-		if len(secs) == 0 {
-			return ErrDrift{"no sections in " + a.Title}
+	} else {
+		if err := get("cbic-rule-chapter-msts/findChapterByRuleId/"+strconv.Itoa(act), &chapters); err != nil {
+			return from, err
 		}
-		missing := 0
-		for i, x := range secs {
-			num := sectionNumber(x.No)
-			if num == "" || x.Content == "" || x.Active == "N" {
-				continue
+		names := map[int]string{}
+		for _, c := range chapters {
+			names[c.ID] = model.Clean(c.No + " " + c.Name)
+		}
+		var ss []cbicSection
+		if err := get("cbic-rule-section-msts/findSectionByRuleId/"+strconv.Itoa(act), &ss); err != nil {
+			return from, err
+		}
+		for _, x := range ss {
+			ch := ""
+			if x.Chapter != nil {
+				ch = names[x.Chapter.ID]
 			}
-			u := "https://taxinformation.cbic.gov.in/content/html/" + escapePath(strings.ReplaceAll(x.Content, `\`, "/"))
-			r, err := s.Do(ctx, "GET", u, nil, nil)
-			if err != nil {
-				return err
-			}
-			body, err := provisionText(r.Body)
-			if r.Status != 200 || err != nil || body == "" {
-				// The portal answers some paths with its empty application page.
-				if missing++; missing > 10 && missing > len(secs)/3 {
-					return ErrDrift{fmt.Sprintf("%d of %d sections of the %s have no text", missing, len(secs), a.Short)}
-				}
-				continue
-			}
-			if err := emit(a.ActText, Provision{Number: num, Heading: model.Clean(x.Name), Chapter: x.chapter, Body: body, Position: i + 1}); err != nil {
-				return err
-			}
+			secs = append(secs, sec{x, ch})
 		}
 	}
-	return nil
+	if len(secs) == 0 {
+		return from, ErrDrift{"no sections in " + a.Title}
+	}
+	// A section that is gone since then means starting this Act again.
+	start := max(0, slices.IndexFunc(secs, func(x sec) bool { return x.ID == from }))
+	missing := 0
+	for i, x := range secs {
+		if i < start {
+			continue
+		}
+		num := sectionNumber(x.No)
+		if num == "" || x.Content == "" || x.Active == "N" {
+			continue
+		}
+		u := "https://taxinformation.cbic.gov.in/content/html/" + escapePath(strings.ReplaceAll(x.Content, `\`, "/"))
+		r, err := s.Do(ctx, "GET", u, nil, nil)
+		if err == nil && (r.Status == 429 || r.Status > 500) {
+			err = httpx.StatusError{Status: r.Status, URL: u}
+		}
+		if err != nil {
+			var rest *httpx.Resting
+			if x.ID != from || ctx.Err() != nil || errors.As(err, &rest) {
+				return x.ID, err
+			}
+			// The last run stopped at this section too. The rest must not wait
+			// for one bad page; the next full reading asks for it again.
+			missing++
+			continue
+		}
+		body, err := provisionText(r.Body)
+		if r.Status != 200 || err != nil || body == "" {
+			// The portal answers some paths with its empty application page.
+			if missing++; missing > 10 && missing > len(secs)/3 {
+				return x.ID, ErrDrift{fmt.Sprintf("%d of %d sections of the %s have no text", missing, len(secs), a.Short)}
+			}
+			continue
+		}
+		if err := emit(a, Provision{Number: num, Heading: model.Clean(x.Name), Chapter: x.chapter, Body: body, Position: i + 1}); err != nil {
+			return x.ID, err
+		}
+	}
+	return 0, nil
 }
 
 func escapePath(p string) string {

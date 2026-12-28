@@ -139,9 +139,18 @@ func (s *Server) funcs() template.FuncMap {
 		"daydate": func(d string) string { return dayDate(d, time.Now().In(s.App.Settings.Location())) },
 		"ago":     ago,
 		"short":   func(d string) string { return shortDate(d, time.Now().In(s.App.Settings.Location())) },
+		"month":   monthOf,
+		"slim": func(d string) string { // beside words that already say how far off it is
+			if t, err := time.Parse("2006-01-02", d); err == nil {
+				return t.Format("2 Jan")
+			}
+			return d
+		},
 		"when":    func(d string) moment { return whenIs(d, time.Now().In(s.App.Settings.Location())) },
-		"paper":   paperOf,
 		"size":    sizeOf,
+		"icon":    icon,
+		"kicon":   kindIcon,
+		"dial":    func(d string) template.HTML { return dial(d, time.Now().In(s.App.Settings.Location())) },
 		"first":   first,
 		"browser": browserOf, "plainErr": plainErr, "inFours": inFours, "showSections": showSections, "docState": docState, "jobName": jobName, "noticeForm": noticeForm,
 		"section": func(g string) string {
@@ -377,6 +386,9 @@ type Page struct {
 	Data     any
 	R        *http.Request
 	Base     string
+	// What the side menu shows beside its names.
+	Waiting, Soon int
+	Views         []savedSearch
 }
 
 type ctxKey int
@@ -401,7 +413,25 @@ func (s *Server) page(r *http.Request, title, nav string, data any) Page {
 	if nav != "search" {
 		p.Query = ""
 	}
+	if r.Method == http.MethodGet && nav != "login" {
+		s.menuCounts(r.Context(), &p)
+	}
 	return p
+}
+
+// menuCounts are small queries on indexed or short tables. A failure leaves
+// the menu without a number, which is no reason to lose the page.
+func (s *Server) menuCounts(ctx context.Context, p *Page) {
+	db := s.App.DB.Read()
+	now := time.Now().In(s.App.Settings.Location())
+	db.QueryRowContext(ctx, `SELECT count(*) FROM due_dates WHERE due_on BETWEEN ? AND ?`, now.Format("2006-01-02"), now.AddDate(0, 0, 3).Format("2006-01-02")).Scan(&p.Soon)
+	if p.User.CanEdit() {
+		db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM human_queue WHERE state='open')+(SELECT count(*) FROM documents WHERE state='review')`).Scan(&p.Waiting)
+	}
+	if p.User != nil && p.User.ID != 0 {
+		p.Views, _ = s.savedSearches(ctx, p.User.ID, false)
+		p.Views = p.Views[:min(len(p.Views), 8)]
+	}
 }
 
 // render writes a page.
@@ -486,7 +516,7 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, context.Canceled):
 		return
 	case errors.Is(err, library.ErrNotFound):
-		status, title, text = 404, "There is no such sheet", "It may have been removed, or the address has a mistake in it."
+		status, title, text = 404, "Page not found", "It may have been removed, or the address has a mistake in it."
 	case errors.Is(err, db.ErrReadOnly), errors.Is(err, db.ErrNotOpen):
 		status, title, text = 503, "One moment", "The app is being updated. Try again in a few seconds."
 		w.Header().Set("Retry-After", "5")

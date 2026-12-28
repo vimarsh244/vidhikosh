@@ -57,14 +57,14 @@ func live(args []string) error {
 	}
 	if ps, ok := s.(sources.ProvisionSource); ok {
 		n, words := map[string]int{}, 0
-		err := ps.LoadProvisions(ctx, e, func(a sources.ActText, p sources.Provision) error {
+		next, err := ps.LoadProvisions(ctx, e, *cursor, func(a sources.ActText, p sources.Provision) error {
 			if n[a.Slug]++; n[a.Slug] == 1 {
 				fmt.Printf("%s %s %s: %.120q\n", a.Short, p.Number, p.Heading, p.Body)
 			}
 			words += len(p.Body)
 			return nil
 		})
-		fmt.Println(n, words, "characters in", time.Since(start).Round(time.Second), "error:", err)
+		fmt.Println(n, words, "characters in", time.Since(start).Round(time.Second), "next cursor:", next, "error:", err)
 		return err
 	}
 	var items []sources.Item

@@ -1,6 +1,7 @@
 // Package httpx is the only way this app talks to government sites: honest
-// user agent, one request at a time per host with a delay between them,
-// robots.txt respected, TLS always verified, private addresses refused.
+// user agent, one request at a time per host with a delay between them, longer
+// gaps and then a rest for a host in trouble, robots.txt respected, TLS always
+// verified, private addresses refused.
 package httpx
 
 import (
@@ -35,6 +36,11 @@ var ErrRobots = errors.New("robots.txt asks not to fetch this address")
 // ErrTooLarge means the body passed the size limit.
 var ErrTooLarge = errors.New("file is larger than the allowed size")
 
+var (
+	errPrivate  = errors.New("refusing to connect to private address")
+	errRedirect = errors.New("refusing the redirect")
+)
+
 // Response is a fully read reply.
 type Response struct {
 	Status int
@@ -54,14 +60,24 @@ type Options struct {
 	UserAgent    string
 	AllowPrivate bool // tests only
 	Delay        time.Duration
-	Timeout      time.Duration
-	Relay        Relay
+	// Timeout is the longest silence from a site: before its answer, or between
+	// two parts of it. Waiting for a turn does not count.
+	Timeout time.Duration
+	// Rest is how long a site is first left alone.
+	Rest  time.Duration
+	Relay Relay
 }
 
 type host struct {
 	sem   chan struct{}
 	next  time.Time
 	delay time.Duration
+
+	fails int           // failures in a row
+	asked time.Duration // how long the site told us to wait
+	rests int           // rests in a row
+	rest  time.Time     // left alone until then
+	why   string
 }
 
 // Client is shared by every source.
@@ -83,6 +99,9 @@ func New(o Options) (*Client, error) {
 	}
 	if o.Timeout == 0 {
 		o.Timeout = 2 * time.Minute
+	}
+	if o.Rest == 0 {
+		o.Rest = time.Minute
 	}
 	t, err := newTrust()
 	if err != nil {
@@ -124,7 +143,7 @@ func SafeDialer() *net.Dialer {
 				return err
 			}
 			if !PublicAddr(ap.Addr()) {
-				return fmt.Errorf("refusing to connect to private address %s", ap.Addr())
+				return fmt.Errorf("%w %s", errPrivate, ap.Addr())
 			}
 			return nil
 		}}
@@ -178,14 +197,22 @@ func (c *Client) RoundTrip(req *http.Request) (*http.Response, error) {
 	ctx := req.Context()
 	name := req.URL.Hostname()
 	h := c.hostFor(name)
+	if err := c.resting(ctx, name, h); err != nil {
+		return nil, err
+	}
 	select {
 	case h.sem <- struct{}{}:
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+	// The site may have been given up on while this request waited its turn.
+	if err := c.resting(ctx, name, h); err != nil {
+		<-h.sem
+		return nil, err
+	}
 	release := func() {
 		c.mu.Lock()
-		h.next = time.Now().Add(h.delay)
+		h.next = time.Now().Add(h.gap())
 		c.mu.Unlock()
 		<-h.sem
 	}
@@ -193,14 +220,25 @@ func (c *Client) RoundTrip(req *http.Request) (*http.Response, error) {
 	wait := time.Until(h.next)
 	c.mu.Unlock()
 	if wait > 0 {
+		t := time.NewTimer(wait)
+		defer t.Stop()
 		select {
-		case <-time.After(wait):
+		case <-t.C:
 		case <-ctx.Done():
-			release()
+			<-h.sem // nothing was sent, so the next in line waits no longer
 			return nil, ctx.Err()
 		}
 	}
-	rb := c.robotsFor(ctx, req.URL)
+	rb, err := c.robotsFor(ctx, req.URL)
+	if err != nil {
+		if ctx.Err() == nil {
+			// RFC 9309: a site whose rules cannot be read allows nothing.
+			c.failed(h, fmt.Sprintf("cannot read its robots.txt (%v)", err), 0, true)
+			err = &Resting{Host: name, Until: h.rest, Why: h.why}
+		}
+		release()
+		return nil, err
+	}
 	if rb.delay > 0 {
 		c.mu.Lock()
 		if h.delay < rb.delay {
@@ -210,18 +248,42 @@ func (c *Client) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	if !rb.allowed(req.URL.RequestURI()) {
 		release()
-		if rb.deny {
-			return nil, fmt.Errorf("cannot read robots.txt of %s, so not fetching yet", name)
-		}
 		return nil, fmt.Errorf("%w: %s", ErrRobots, req.URL)
 	}
+	sctx, cancel := context.WithCancelCause(ctx)
+	silence := time.AfterFunc(c.o.Timeout, func() { cancel(errSlow{c.o.Timeout}) })
+	x := &exchange{silence: silence, most: c.o.Timeout, why: func(err error) error {
+		var slow errSlow
+		if errors.As(context.Cause(sctx), &slow) {
+			return slow
+		}
+		return err
+	}}
+	x.end = func(err error) {
+		silence.Stop()
+		cancel(nil)
+		var w waiter
+		switch {
+		case err == nil:
+			c.worked(h)
+		case ctx.Err() == nil && !errors.As(err, &w):
+			c.failed(h, err.Error(), x.asked, false)
+		}
+		release()
+	}
+	req = req.WithContext(sctx)
 	req.Header.Set("User-Agent", c.ua)
 	res, err := c.send(req)
 	if err != nil {
-		release()
+		err = x.why(err)
+		x.end(err)
 		return nil, err
 	}
-	res.Body = &releasing{ReadCloser: res.Body, f: release}
+	if busy(res.StatusCode) {
+		x.err, x.asked = StatusError{res.StatusCode, req.URL.String()}, retryAfter(res.Header, time.Now())
+	}
+	x.ReadCloser = res.Body
+	res.Body = x
 	return res, nil
 }
 
@@ -244,15 +306,33 @@ func (c *Client) send(req *http.Request) (*http.Response, error) {
 	return c.raw(name).RoundTrip(req)
 }
 
-type releasing struct {
+// exchange is the body of an answer. The host's turn lasts until it is closed.
+type exchange struct {
 	io.ReadCloser
-	f    func()
-	once sync.Once
+	silence *time.Timer
+	most    time.Duration
+	why     func(error) error // names the real reason for a cancelled read
+	end     func(error)
+	once    sync.Once
+	err     error
+	asked   time.Duration
 }
 
-func (r *releasing) Close() error {
-	err := r.ReadCloser.Close()
-	r.once.Do(r.f)
+func (x *exchange) Read(b []byte) (int, error) {
+	n, err := x.ReadCloser.Read(b)
+	if n > 0 {
+		x.silence.Reset(x.most)
+	}
+	if err != nil && err != io.EOF {
+		err = x.why(err)
+		x.err = err
+	}
+	return n, err
+}
+
+func (x *exchange) Close() error {
+	err := x.ReadCloser.Close()
+	x.once.Do(func() { x.end(x.err) })
 	return err
 }
 
@@ -267,21 +347,35 @@ type Session struct {
 // Session starts with an empty cookie jar.
 func (c *Client) Session() *Session {
 	jar, _ := cookiejar.New(nil)
-	return &Session{c: c, Limit: 100 << 20, hc: &http.Client{Transport: c, Jar: jar, Timeout: c.o.Timeout,
+	return &Session{c: c, Limit: 100 << 20, hc: &http.Client{Transport: c, Jar: jar,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 8 {
-				return errors.New("too many redirects")
+				return fmt.Errorf("%w: there are too many", errRedirect)
 			}
 			if via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme != "https" {
-				return errors.New("refusing a redirect from https to http")
+				return fmt.Errorf("%w from https to http", errRedirect)
 			}
 			return nil
 		}}}
 }
 
 // Do sends a request. Any status is returned; only transport problems are
-// errors.
+// errors. A page that fails in a way that may pass is asked for again, each
+// time after a longer gap.
 func (s *Session) Do(ctx context.Context, method, u string, body []byte, hdr http.Header) (*Response, error) {
+	res, err := s.do(ctx, method, u, body, hdr)
+	for n := 1; n < tries && method == "GET" && ctx.Err() == nil && (passing(err) || err == nil && busy(res.Status)); n++ {
+		r, e := s.do(ctx, method, u, body, hdr)
+		var rest *Resting
+		if errors.As(e, &rest) {
+			break // given up on for now: say what went wrong, not that
+		}
+		res, err = r, e
+	}
+	return res, err
+}
+
+func (s *Session) do(ctx context.Context, method, u string, body []byte, hdr http.Header) (*Response, error) {
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)

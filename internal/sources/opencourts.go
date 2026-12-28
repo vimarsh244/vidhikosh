@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/url"
 	"path"
 	"regexp"
@@ -130,20 +131,25 @@ func (o openCourts) Discover(ctx context.Context, e *Env, cursor string, emit Em
 	seen := map[string]string{}
 	json.Unmarshal([]byte(cursor), &seen)
 	next := map[string]string{}
+	// On a failure, what is done is added to what was done before, so the next
+	// run reads neither again.
+	stop := func(err error) (string, error) {
+		all := maps.Clone(seen)
+		maps.Copy(all, next)
+		return toJSON(all), err
+	}
 	year := e.Now().Year()
 	found := 0
 	for _, y := range []int{year, year - 1} {
 		fs, err := o.files(ctx, e, y)
 		if err != nil {
-			return cursor, err
+			return stop(err)
 		}
 		for _, f := range fs {
 			found++
 			if seen[f.Key] != f.ETag {
 				if err := o.read(ctx, e, f, emit); err != nil {
-					// Keep what is done, so the next run continues.
-					b, _ := json.Marshal(next)
-					return string(b), err
+					return stop(err)
 				}
 			}
 			next[f.Key] = f.ETag

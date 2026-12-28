@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"html/template"
@@ -16,6 +17,7 @@ import (
 	"github.com/microcosm-cc/bluemonday"
 
 	"github.com/vimarsh244/vidhikosh/internal/auth"
+	"github.com/vimarsh244/vidhikosh/internal/httpx"
 	"github.com/vimarsh244/vidhikosh/internal/library"
 	"github.com/vimarsh244/vidhikosh/internal/model"
 	"github.com/vimarsh244/vidhikosh/internal/reader"
@@ -29,7 +31,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /search", s.reader(s.search))
 	m.HandleFunc("GET /d/{id}/{slug}", s.reader(s.document))
 	m.HandleFunc("GET /d/{id}", s.reader(s.document))
-	m.HandleFunc("GET /index", s.reader(s.index))
+	m.Handle("GET /index", http.RedirectHandler("/", http.StatusSeeOther)) // a page of an earlier design
 	m.HandleFunc("GET /files/{sha}", s.reader(s.file))
 	m.HandleFunc("GET /api/suggest", s.reader(s.suggest))
 	m.HandleFunc("GET /api/text/{sha}", s.reader(s.apiText))
@@ -101,7 +103,11 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		gone = s.replacedMarks(ctx, u.ID, now.AddDate(0, 0, -30).Format("2006-01-02"))
 	}
 	days, more := homeDays(latest, 14)
-	s.render(w, r, "home", s.page(r, "Today", "home", map[string]any{"Date": now.Format("Mon 2 January"), "Days": days, "More": more, "From": from, "Week": week, "Ahead": dueAhead(due, now, 5), "Total": total, "Fresh": fresh, "Gone": gone, "Setup": total == 0 && userOf(r).IsAdmin()}))
+	var newest []library.Document
+	for _, d := range days {
+		newest = append(newest, d.Docs...)
+	}
+	s.render(w, r, "home", s.page(r, "", "home", map[string]any{"New": newest[:min(len(newest), 6)], "Due": due[:min(len(due), 6)], "Date": now.Format("Mon 2 January"), "Days": days, "More": more, "From": from, "Week": week, "Ahead": dueAhead(due, now, 5), "Total": total, "Fresh": fresh, "Gone": gone, "Setup": total == 0 && userOf(r).IsAdmin()}))
 }
 
 // homeDay is a day on Today. Pronouncement lists are kept apart: there
@@ -580,7 +586,7 @@ func (s *Server) law(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.render(w, r, "law", s.page(r, model.LawName(key), "laws", map[string]any{"Law": key, "Kinds": kinds, "Days": days, "Acts": library.ActsOf(key)}))
+	s.render(w, r, "law", s.page(r, model.LawName(key), "laws", map[string]any{"Law": key, "Kinds": kinds, "Months": byMonth(days), "Acts": library.ActsOf(key)}))
 }
 
 var reNumber = regexp.MustCompile(`^\d+[A-Za-z]{0,3}$`)
@@ -663,7 +669,7 @@ func (s *Server) section(w http.ResponseWriter, r *http.Request) {
 	if a.Kind == "rule" {
 		word = "Rule"
 	}
-	var shown library.Provision
+	var shown, prev, next library.Provision
 	var text []clause
 	if len(vers) > 0 {
 		shown = vers[0]
@@ -674,12 +680,19 @@ func (s *Server) section(w http.ResponseWriter, r *http.Request) {
 		}
 		all, _ := s.App.Lib.Provisions(r.Context(), a.Key)
 		held := map[string]bool{}
-		for _, x := range all {
-			held[strings.ToLower(x.Number)] = !strings.EqualFold(x.Number, num)
+		for i, x := range all {
+			here := strings.EqualFold(x.Number, num)
+			held[strings.ToLower(x.Number)] = !here
+			if here && i > 0 {
+				prev = all[i-1]
+			}
+			if here && i+1 < len(all) {
+				next = all[i+1]
+			}
 		}
 		text = clauses(shown.Body, a.Key, word, held)
 	}
-	s.render(w, r, "section", s.page(r, word+" "+strings.ToUpper(num)+", "+a.Short, "laws", map[string]any{"Act": a, "Num": strings.ToUpper(num), "Word": word, "Groups": groups, "Versions": vers, "Shown": shown, "Text": text, "Total": len(docs)}))
+	s.render(w, r, "section", s.page(r, word+" "+strings.ToUpper(num)+", "+a.Short, "laws", map[string]any{"Act": a, "Num": strings.ToUpper(num), "Word": word, "Groups": groups, "Versions": vers, "Shown": shown, "Text": text, "Total": len(docs), "Prev": prev, "Next": next}))
 }
 
 func (s *Server) compare(w http.ResponseWriter, r *http.Request) {
@@ -705,7 +718,7 @@ func (s *Server) compare(w http.ResponseWriter, r *http.Request) {
 			data["SideA"], data["SideB"], data["Rows"], data["Same"], data["Changed"], data["Deltas"], data["Only"] = la, lb, d.Rows, same, len(d.Rows)-same, deltas, same > 12 && same < len(d.Rows)
 		}
 	}
-	s.render(w, r, "compare", s.page(r, "Compare", "laws", data))
+	s.render(w, r, "compare", s.page(r, "Compare", "compare", data))
 }
 
 // compareSide is one of the two things being compared.
@@ -992,7 +1005,9 @@ func (s *Server) fetchOfficial(r *http.Request, raw string) ([]byte, error) {
 	if err != nil || u.Scheme != "https" || u.Host == "" {
 		return nil, errors.New("paste a full https address")
 	}
-	res, err := s.App.Client.Session().Get(r.Context(), raw)
+	ctx, cancel := context.WithTimeout(httpx.Insist(r.Context()), 2*time.Minute)
+	defer cancel()
+	res, err := s.App.Client.Session().Get(ctx, raw)
 	if err != nil {
 		return nil, err
 	}
@@ -1068,7 +1083,7 @@ func (s *Server) saveDoc(w http.ResponseWriter, r *http.Request) {
 func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/manifest+json")
 	n := s.App.Settings.Get("site.name")
-	s.json(w, 200, map[string]any{"name": n, "short_name": n, "start_url": "/", "display": "standalone", "background_color": "#1b2647", "theme_color": "#121a33",
+	s.json(w, 200, map[string]any{"name": n, "short_name": n, "start_url": "/", "display": "standalone", "background_color": "#ffffff", "theme_color": "#f6f6f7",
 		"icons": []map[string]string{{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml"}}})
 }
 

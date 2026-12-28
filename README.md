@@ -6,12 +6,12 @@ It fetches notifications, circulars, gazettes, rulings and judgments straight fr
 
 > Private while it is being built and tested. The design and what is left are in [PLAN.md](PLAN.md).
 
-Every page is a sheet of paper. A link opens the next sheet beside it, and the colour says what it is.
+One quiet white panel beside a slim menu. Every document is a line, official number first, and Ctrl K finds anything.
 
-![Sheets side by side: a subject, its Act and a section](docs/screenshots/sheets.png)
-![Today](docs/screenshots/home.png)
+![Latest documents and due dates](docs/screenshots/home.png)
 ![Search](docs/screenshots/search.png)
 ![Document](docs/screenshots/document.png)
+![What changed between two notifications](docs/screenshots/compare.png)
 ![Sources in admin, dark](docs/screenshots/admin-dark.png)
 
 <p><img src="docs/screenshots/phone.png" width="280" alt="Home on a phone"> <img src="docs/screenshots/phone-document.png" width="280" alt="A document on a phone"></p>
@@ -93,4 +93,4 @@ make live SOURCE=egazette       # one run against the real site, storing nothing
 
 `make check` includes a golden set (110 real documents, 51 queries) and an OCR error-rate test. The Hindi half of the latter needs Tesseract's Hindi data.
 
-Go, SQLite with FTS5, Litestream, server-rendered pages, a little JavaScript. No Node. Fonts: Martel by Dan Reynolds and Mukta by Ek Type, each with Latin and Devanagari, under the SIL Open Font License.
+Go, SQLite with FTS5, Litestream, server-rendered pages, a little JavaScript. No Node. Fonts: Inter by Rasmus Andersson and, for Devanagari, Mukta by Ek Type, under the SIL Open Font License.

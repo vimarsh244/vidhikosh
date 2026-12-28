@@ -44,6 +44,13 @@ const (
 	alive    = 90 * time.Second
 )
 
+// absent means no agent is connected. That says nothing about the site, so it
+// is not given up on, only asked again a little later.
+type absent struct{}
+
+func (absent) Error() string          { return "no agent is connected" }
+func (absent) RetryIn() time.Duration { return 10 * time.Minute }
+
 // Relay is the app's side.
 type Relay struct {
 	// Get reads a setting.
@@ -84,7 +91,7 @@ func (r *Relay) Seen() time.Time { r.mu.Lock(); defer r.mu.Unlock(); return r.se
 // RoundTrip hands a request to the agent and waits for the answer.
 func (r *Relay) RoundTrip(req *http.Request) (*http.Response, error) {
 	if s := r.Seen(); time.Since(s) > alive {
-		return nil, errors.New("no agent is connected")
+		return nil, absent{}
 	}
 	t := Task{ID: secret.Token(16), Method: req.Method, URL: req.URL.String(), Header: req.Header.Clone()}
 	if req.Body != nil {

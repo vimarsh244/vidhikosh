@@ -1,1 +1,2 @@
-{{define "main"}}<h1>{{.Data.Title}}</h1><p class="lead">{{.Data.Text}}</p>{{if ne .Nav "login"}}<div class="mt">{{template "look" .}}</div>{{end}}<div class="do mt"><a href="/">Back to today</a></div>{{end}}
+{{define "top"}}<h1>{{.Data.Title}}</h1><p class="lead">{{.Data.Text}}</p>{{end}}
+{{define "main"}}{{if eq .Nav "login"}}<h1>{{.Data.Title}}</h1><p class="lead">{{.Data.Text}}</p>{{else}}{{template "find" (dict "Class" "big" "Hint" "A number, a section, a case or any words")}}{{end}}<p class="more"><a href="/">Go to the latest documents</a></p>{{end}}

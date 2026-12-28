@@ -47,6 +47,8 @@ type Row struct {
 	LastError       string
 	LastCount       int
 	Alarm           string
+	Failures        int       // runs that failed in a row
+	RetryAt         time.Time // when to try again after them
 }
 
 // Backfill is the state of a walk through history.
@@ -74,14 +76,16 @@ func (r *Runner) Ensure(ctx context.Context) error {
 	})
 }
 
-const cols = `key,kind,name,enabled,schedule_minutes,delay_ms,config,cursor,backfill,last_run_at,last_ok_at,last_new_at,last_error,last_count,alarm`
+const cols = `key,kind,name,enabled,schedule_minutes,delay_ms,config,cursor,backfill,last_run_at,last_ok_at,last_new_at,last_error,last_count,alarm,failures,retry_at`
 
 func scan(s interface{ Scan(...any) error }) (Row, error) {
 	var x Row
 	var mins, delay int64
 	var cfg, bf string
 	var run, ok, nw sql.NullInt64
-	err := s.Scan(&x.Key, &x.Kind, &x.Name, &x.Enabled, &mins, &delay, &cfg, &x.Cursor, &bf, &run, &ok, &nw, &x.LastError, &x.LastCount, &x.Alarm)
+	var retry int64
+	err := s.Scan(&x.Key, &x.Kind, &x.Name, &x.Enabled, &mins, &delay, &cfg, &x.Cursor, &bf, &run, &ok, &nw, &x.LastError, &x.LastCount, &x.Alarm, &x.Failures, &retry)
+	x.RetryAt = time.Unix(retry, 0)
 	x.Every, x.Delay = time.Duration(mins)*time.Minute, time.Duration(delay)*time.Millisecond
 	json.Unmarshal([]byte(cfg), &x.Config)
 	if x.Config == nil {
@@ -159,6 +163,9 @@ func (r *Runner) Env(row Row) *sources.Env {
 
 type runJob struct {
 	Key string `json:"key"`
+	// Timer marks a run nobody asked for. It is dropped if the source is no
+	// longer due, as when it ran while this waited.
+	Timer bool `json:"timer,omitempty"`
 }
 
 // RegisterJobs connects discovery and backfill to the queue.
@@ -168,7 +175,7 @@ func (r *Runner) RegisterJobs() {
 		if err := json.Unmarshal(j.Payload, &p); err != nil {
 			return jobs.Permanent{Err: err}
 		}
-		return r.discover(ctx, p.Key)
+		return r.discover(ctx, p)
 	})
 	r.Queue.Register("backfill", func() int { return 2 }, nil, func(ctx context.Context, j jobs.Job) error {
 		var p runJob
@@ -177,6 +184,9 @@ func (r *Runner) RegisterJobs() {
 		}
 		return r.backfill(ctx, p.Key)
 	})
+	// History is walked until it is done, however often a site is down.
+	r.Queue.Attempts("backfill", 1000)
+	r.Queue.Limit("backfill", runMost)
 	r.Queue.Register("check", func() int { return 3 }, nil, func(ctx context.Context, j jobs.Job) error {
 		var p runJob
 		if err := json.Unmarshal(j.Payload, &p); err != nil {
@@ -185,6 +195,9 @@ func (r *Runner) RegisterJobs() {
 		_, err := r.Check(ctx, p.Key)
 		return err
 	})
+	// A download outlasts a night of its site being down.
+	r.Queue.Attempts("fetch", 12)
+	r.Queue.Limit("fetch", 30*time.Minute)
 }
 
 // Schedule runs until ctx ends, queueing whatever is due.
@@ -198,11 +211,11 @@ func (r *Runner) Schedule(ctx context.Context) {
 				if !x.Enabled {
 					continue
 				}
-				if time.Since(x.LastRun) >= x.due() {
-					r.RunNow(ctx, x.Key)
+				if x.due() {
+					r.Queue.Enqueue(ctx, "discover", x.Key, runJob{Key: x.Key, Timer: true}, jobs.Opt{Attempts: 1, Keep: true})
 				}
 				if x.Backfill.Running && !x.Backfill.Done {
-					r.Queue.Enqueue(ctx, "backfill", x.Key, runJob{x.Key}, jobs.Opt{Priority: -5, Attempts: 8})
+					r.Queue.Enqueue(ctx, "backfill", x.Key, runJob{Key: x.Key}, jobs.Opt{Priority: -5, Keep: true})
 				}
 				r.watch(ctx, x)
 			}
@@ -215,18 +228,10 @@ func (r *Runner) Schedule(ctx context.Context) {
 	}
 }
 
-// due is how long to wait after the last run. A site that was merely down is
-// tried again soon; one that refused or changed waits its turn.
-func (x Row) due() time.Duration {
-	if x.LastError != "" && x.Alarm == "" {
-		return min(x.Every, 30*time.Minute)
-	}
-	return x.Every
-}
-
-// RunNow queues a discovery.
+// RunNow queues a discovery a person asked for. It runs even if the source is
+// waiting after a failure.
 func (r *Runner) RunNow(ctx context.Context, key string) error {
-	return r.Queue.Enqueue(ctx, "discover", key, runJob{key}, jobs.Opt{Attempts: 1})
+	return r.Queue.Enqueue(ctx, "discover", key, runJob{Key: key}, jobs.Opt{Attempts: 1, Priority: 50})
 }
 
 // watch raises the "nothing new" alarm.
@@ -245,17 +250,25 @@ func (r *Runner) watch(ctx context.Context, x Row) {
 	}
 }
 
-func (r *Runner) discover(ctx context.Context, key string) error {
+func (r *Runner) discover(ctx context.Context, p runJob) error {
+	key := p.Key
 	row, err := r.Row(ctx, key)
 	if err != nil {
 		return jobs.Permanent{Err: err}
+	}
+	if p.Timer && (!row.Enabled || !row.due()) {
+		return nil
 	}
 	src, err := r.source(row)
 	if err != nil {
 		return jobs.Permanent{Err: err}
 	}
-	ctx, cancel := context.WithTimeout(ctx, 45*time.Minute)
+	work := ctx
+	ctx, cancel := context.WithTimeout(ctx, runMost)
 	defer cancel()
+	if !p.Timer {
+		ctx = httpx.Insist(ctx)
+	}
 	start := time.Now()
 	g, err := r.Lib.NewIngester(ctx, src.Info(), false)
 	if err != nil {
@@ -270,27 +283,31 @@ func (r *Runner) discover(ctx context.Context, key string) error {
 			g.Added = 0
 		}
 	} else if ps, ok := src.(sources.ProvisionSource); ok {
-		g.Found, g.Added, err = r.provisions(ctx, ps, row)
-		next = row.Cursor
+		g.Found, g.Added, next, err = r.provisions(ctx, ps, row)
 	} else {
 		next, err = src.Discover(ctx, r.Env(row), row.Cursor, func(it sources.Item) error { return g.Emit(ctx, it) })
 	}
-	if ctx.Err() != nil && errors.Is(context.Cause(ctx), context.Canceled) {
-		return ctx.Err()
+	if work.Err() != nil {
+		return work.Err()
+	}
+	moved := g.Added > 0 || g.Found > 0 && next != row.Cursor
+	if err != nil && ctx.Err() != nil {
+		err = fmt.Errorf("stopped after %s so that others get a turn: %w", runMost, err)
 	}
 	alarm, msg := "", ""
 	if err != nil {
-		msg = err.Error()
-		var dr sources.ErrDrift
-		if errors.As(err, &dr) || errors.Is(err, sources.ErrNeedsPerson) {
-			alarm = msg
-		}
+		msg, alarm = err.Error(), refusal(err)
 	}
 	if err == nil && g.Found == 0 {
 		alarm = "the last run found nothing at all"
 	}
 	// Titles and dates missing from most rows is also drift.
-	now := time.Now().Unix()
+	done := time.Now()
+	now := done.Unix()
+	failures, retry := after(row, err, moved, done)
+	// The run's own context may have ended. A run that used up its time must
+	// still be recorded, or it starts again at once and never gets further.
+	ctx = work
 	werr := r.DB.Write(ctx, func(tx *sql.Tx) error {
 		if _, e := tx.ExecContext(ctx, `INSERT INTO source_runs(source,mode,started_at,finished_at,found,added,error) VALUES(?,'discover',?,?,?,?,?)`, key, start.Unix(), now, g.Found, g.Added, msg); e != nil {
 			return e
@@ -299,16 +316,15 @@ func (r *Runner) discover(ctx context.Context, key string) error {
 			return e
 		}
 		_, e := tx.ExecContext(ctx, `UPDATE sources SET cursor=?, last_run_at=?, last_ok_at=CASE WHEN ?='' THEN ? ELSE last_ok_at END,
-			last_new_at=CASE WHEN ?>0 THEN ? ELSE last_new_at END, last_error=?, last_count=?, alarm=? WHERE key=?`,
-			next, start.Unix(), msg, now, g.Added, now, msg, g.Found, alarm, key)
+			last_new_at=CASE WHEN ?>0 THEN ? ELSE last_new_at END, last_error=?, last_count=?, alarm=?, failures=?, retry_at=? WHERE key=?`,
+			next, start.Unix(), msg, now, g.Added, now, msg, g.Found, alarm, failures, retry.Unix(), key)
 		return e
 	})
 	r.Queue.Wake("fetch")
 	if err != nil {
-		r.Log.Warn("source run failed", "source", key, "err", err)
-		// The schedule retries; a failed run is recorded above.
-		return jobs.Permanent{Err: err}
+		r.Log.Warn("source run failed", "source", key, "failures", failures, "found", g.Found, "added", g.Added, "retry", retry.Sub(done).Round(time.Second), "err", err)
 	}
+	// The schedule retries, so a failed run that is recorded is a finished job.
 	return werr
 }
 
@@ -349,11 +365,12 @@ func (r *Runner) tables(ctx context.Context, tb sources.Tables, row Row) (int, e
 	})
 }
 
-// provisions stores the text of Acts, keeping a version when it changes.
-func (r *Runner) provisions(ctx context.Context, ps sources.ProvisionSource, row Row) (found, changed int, err error) {
+// provisions stores the text of Acts, keeping a version when it changes. next
+// is where an unfinished run goes on.
+func (r *Runner) provisions(ctx context.Context, ps sources.ProvisionSource, row Row) (found, changed int, next string, err error) {
 	acts := map[string]int64{}
 	today := time.Now().In(r.Settings.Location()).Format("2006-01-02")
-	err = ps.LoadProvisions(ctx, r.Env(row), func(a sources.ActText, p sources.Provision) error {
+	next, err = ps.LoadProvisions(ctx, r.Env(row), row.Cursor, func(a sources.ActText, p sources.Provision) error {
 		found++
 		return r.DB.Write(ctx, func(tx *sql.Tx) error {
 			id := acts[a.Slug]
@@ -381,7 +398,7 @@ func (r *Runner) provisions(ctx context.Context, ps sources.ProvisionSource, row
 			return err
 		})
 	})
-	return found, changed, err
+	return found, changed, next, err
 }
 
 func (r *Runner) backfill(ctx context.Context, key string) error {
@@ -467,7 +484,11 @@ func (r *Runner) SetBackfill(ctx context.Context, key, action, from, to string) 
 		return errors.New("unknown action")
 	}
 	x, _ := json.Marshal(b)
-	return r.DB.ExecUrgent(ctx, `UPDATE sources SET backfill=? WHERE key=?`, string(x), key)
+	if err := r.DB.ExecUrgent(ctx, `UPDATE sources SET backfill=? WHERE key=?`, string(x), key); err != nil || !b.Running || !row.Enabled {
+		return err
+	}
+	// Now, even if it is waiting after a failure.
+	return r.Queue.Enqueue(ctx, "backfill", key, runJob{Key: key}, jobs.Opt{Priority: -5})
 }
 
 // CanBackfill reports whether a source has history to walk.
@@ -504,7 +525,7 @@ func (r *Runner) CheckAll(ctx context.Context) error {
 		return err
 	}
 	for _, x := range rows {
-		if err := r.Queue.Enqueue(ctx, "check", x.Key, runJob{x.Key}, jobs.Opt{Attempts: 1, Priority: 50}); err != nil {
+		if err := r.Queue.Enqueue(ctx, "check", x.Key, runJob{Key: x.Key}, jobs.Opt{Attempts: 1, Priority: 50}); err != nil {
 			return err
 		}
 	}
@@ -526,7 +547,7 @@ func (r *Runner) Check(ctx context.Context, key string) (CheckResult, error) {
 	if i.Check == "" {
 		c.URL = i.Home
 	}
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	ctx, cancel := context.WithTimeout(httpx.Insist(ctx), 90*time.Second)
 	defer cancel()
 	s := r.Client.Session()
 	s.Limit = 64 << 20
@@ -583,7 +604,7 @@ func (r *Runner) Update(ctx context.Context, key string, enabled bool, every, de
 	if delay < 500*time.Millisecond || delay > 5*time.Minute {
 		return errors.New("the delay between requests must be between 0.5 seconds and 5 minutes")
 	}
-	return r.DB.ExecUrgent(ctx, `UPDATE sources SET enabled=?, schedule_minutes=?, delay_ms=? WHERE key=?`, enabled, int(every.Minutes()), delay.Milliseconds(), key)
+	return r.DB.ExecUrgent(ctx, `UPDATE sources SET enabled=?, schedule_minutes=?, delay_ms=?, retry_at=0 WHERE key=?`, enabled, int(every.Minutes()), delay.Milliseconds(), key)
 }
 
 // SetOptions stores the settings only this source has.

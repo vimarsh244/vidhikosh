@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/vimarsh244/vidhikosh/internal/auth"
+	"github.com/vimarsh244/vidhikosh/internal/httpx"
 	"github.com/vimarsh244/vidhikosh/internal/library"
 	"github.com/vimarsh244/vidhikosh/internal/model"
 	"github.com/vimarsh244/vidhikosh/internal/reader"
@@ -407,7 +408,7 @@ func (s *Server) adminSaveCustom(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if r.FormValue("action") == "preview" {
-		pctx, c := context.WithTimeout(ctx, time.Minute)
+		pctx, c := context.WithTimeout(httpx.Insist(ctx), time.Minute)
 		defer c()
 		src := sources.Custom{Key: "preview", Name: row.Name, Type: row.Kind, Config: row.Config}
 		items, err := src.List(pctx, &sources.Env{Client: s.App.Client, Log: s.Log, Get: s.App.Settings.Get, Now: time.Now})

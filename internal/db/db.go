@@ -10,14 +10,16 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/url"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	_ "modernc.org/sqlite" // driver
+	"modernc.org/sqlite"
 )
 
 //go:embed migrations/*.sql
@@ -190,10 +192,11 @@ func (d *DB) do(ctx context.Context, fn func(*sql.Tx) error, urgent bool) error 
 	if !d.writable.Load() || h.write == nil {
 		return ErrReadOnly
 	}
-	tx, err := h.write.BeginTx(ctx, nil)
+	tx, err := d.begin(ctx, h.write)
 	if err != nil {
 		return err
 	}
+	defer slow(time.Now())
 	defer tx.Rollback()
 	if err := fn(tx); err != nil {
 		return err
@@ -206,6 +209,45 @@ func (d *DB) do(ctx context.Context, fn func(*sql.Tx) error, urgent bool) error 
 		d.urgent.CompareAndSwap(0, time.Now().UnixNano())
 	}
 	return nil
+}
+
+const (
+	lockMost = 2 * time.Minute
+	slowHold = 5 * time.Second
+)
+
+// begin waits for SQLite's own lock. Only Litestream holds it against us, while
+// it copies the log into the file. On a busy disk that takes longer than
+// SQLite's ten seconds; nothing has been done yet, so asking again is safe.
+func (d *DB) begin(ctx context.Context, w *sql.DB) (*sql.Tx, error) {
+	for end := time.Now().Add(lockMost); ; {
+		tx, err := w.BeginTx(ctx, nil)
+		if err == nil && !d.writable.Load() {
+			tx.Rollback()
+			return nil, ErrReadOnly // the lease went while we waited
+		}
+		var e *sqlite.Error
+		if !errors.As(err, &e) || e.Code()&0xff != 5 || time.Now().After(end) || ctx.Err() != nil { // 5 is SQLITE_BUSY
+			return tx, err
+		}
+	}
+}
+
+// slow names a write that kept everyone else waiting.
+func slow(start time.Time) {
+	held := time.Since(start)
+	if held < slowHold {
+		return
+	}
+	pc := make([]uintptr, 12)
+	fs := runtime.CallersFrames(pc[:runtime.Callers(2, pc)])
+	for {
+		f, more := fs.Next()
+		if !strings.Contains(f.Function, "/internal/db.") || !more {
+			slog.Warn("a database write kept others waiting", "held", held.Round(time.Millisecond), "by", f.Function[strings.LastIndexByte(f.Function, '/')+1:], "line", f.Line)
+			return
+		}
+	}
 }
 
 // Quiesce blocks new writes and waits for the current one, then returns.

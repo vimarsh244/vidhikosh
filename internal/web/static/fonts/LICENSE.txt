@@ -1,8 +1,8 @@
-Mukta (mukta-*.woff2), by Ek Type.
+Mukta (mukta-*.woff2, Devanagari only), by Ek Type.
 Copyright (c) 2014, Girish Dalvi, Ek Type. All rights reserved.
 
-Martel (martel-*.woff2), by Dan Reynolds.
-Copyright (c) 2015 Dan Reynolds.
+Geist (geist*.woff2), by Vercel and Basement.studio.
+Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
 
 Both are subset files.
 

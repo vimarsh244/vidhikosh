@@ -9,7 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
 
@@ -43,6 +45,10 @@ type Later struct {
 
 func (l Later) Error() string { return "waiting: " + l.Why }
 
+// waiter is an error that says when trying again makes sense, such as a site
+// that is being left alone. The job is not to blame, so no attempt is counted.
+type waiter interface{ RetryIn() time.Duration }
+
 type kind struct {
 	h       Handler
 	workers func() int
@@ -53,10 +59,52 @@ type kind struct {
 	// perGroup limits jobs running at once for each key prefix before "|", so
 	// one slow site cannot hold every worker. Zero means no limit.
 	perGroup int
+	limit    time.Duration
+	attempts int
+
+	mu     sync.Mutex
+	paused map[string]time.Time // key prefixes to leave alone, and until when
 }
 
 // PerGroup limits a registered kind per key prefix.
 func (q *Queue) PerGroup(name string, n int) { q.kinds[name].perGroup = n }
+
+// Limit stops a registered kind's jobs that run longer than d.
+func (q *Queue) Limit(name string, d time.Duration) { q.kinds[name].limit = d }
+
+// Attempts sets how often a registered kind is tried when Opt does not say.
+func (q *Queue) Attempts(name string, n int) { q.kinds[name].attempts = n }
+
+func group(key string) string { return key[:strings.IndexByte(key, '|')+1] }
+
+// pause holds back jobs with a key prefix. It reports whether they were not
+// held back already.
+func (k *kind) pause(g string, d time.Duration) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	now := time.Now()
+	fresh := !now.Before(k.paused[g])
+	if k.paused == nil {
+		k.paused = map[string]time.Time{}
+	}
+	if t := now.Add(d); t.After(k.paused[g]) {
+		k.paused[g] = t
+	}
+	return fresh
+}
+
+func (k *kind) resting() (gs []any) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for g, t := range k.paused {
+		if time.Now().Before(t) {
+			gs = append(gs, g)
+		} else {
+			delete(k.paused, g)
+		}
+	}
+	return gs
+}
 
 // Queue runs jobs while this instance is the writer.
 type Queue struct {
@@ -80,6 +128,9 @@ type Opt struct {
 	Priority int
 	Delay    time.Duration
 	Attempts int
+	// Keep leaves a live job as it is. Work that is queued again and again on
+	// a timer needs it, or each round would cut short the wait after a failure.
+	Keep bool
 }
 
 // EnqueueTx adds a job. With a key, an existing live job of the same kind and
@@ -89,12 +140,21 @@ func (q *Queue) EnqueueTx(ctx context.Context, tx *sql.Tx, name, key string, pay
 	if err != nil {
 		return err
 	}
+	if k := q.kinds[name]; o.Attempts == 0 && k != nil {
+		o.Attempts = k.attempts
+	}
 	if o.Attempts == 0 {
 		o.Attempts = 5
 	}
 	now := time.Now()
 	run := now.Add(o.Delay).Unix()
-	if key != "" {
+	if key != "" && o.Keep {
+		var one int
+		err := tx.QueryRowContext(ctx, `SELECT 1 FROM jobs WHERE kind=? AND key=? AND state IN ('queued','running')`, name, key).Scan(&one)
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	} else if key != "" {
 		res, err := tx.ExecContext(ctx, `UPDATE jobs SET priority=max(priority,?), run_at=min(run_at,?) WHERE kind=? AND key=? AND state IN ('queued','running')`, o.Priority, run, name, key)
 		if err != nil {
 			return err
@@ -199,13 +259,19 @@ func (q *Queue) claim(ctx context.Context, name string, k *kind) (j Job, ok bool
 		minP = k.minPriority()
 	}
 	now := time.Now().Unix()
-	cond := ""
+	cond, args := "", []any{name, now, minP}
 	if k.perGroup > 0 {
-		cond = fmt.Sprintf(` AND substr(key,1,instr(key,'|')) NOT IN (SELECT substr(key,1,instr(key,'|')) FROM jobs WHERE kind='%s' AND state='running' GROUP BY 1 HAVING count(*)>=%d)`, name, k.perGroup)
+		cond = ` AND substr(key,1,instr(key,'|')) NOT IN (SELECT substr(key,1,instr(key,'|')) FROM jobs WHERE kind=? AND state='running' GROUP BY 1 HAVING count(*)>=?)`
+		args = append(args, name, k.perGroup)
+		if gs := k.resting(); len(gs) > 0 {
+			cond += ` AND substr(key,1,instr(key,'|')) NOT IN (` + db.Placeholders(len(gs)) + `)`
+			args = append(args, gs...)
+		}
 	}
-	// A cheap read first, so idle polling never writes.
-	var one int
-	err = q.db.Read().QueryRowContext(ctx, `SELECT 1 FROM jobs WHERE kind=? AND state='queued' AND run_at<=? AND priority>=?`+cond+` LIMIT 1`, name, now, minP).Scan(&one)
+	// Choosing may read many rows, so it happens before the write, which
+	// everyone waits for. Only this goroutine claims jobs of this kind.
+	var id int64
+	err = q.db.Read().QueryRowContext(ctx, `SELECT id FROM jobs WHERE kind=? AND state='queued' AND run_at<=? AND priority>=?`+cond+` ORDER BY priority DESC, run_at, id LIMIT 1`, args...).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return j, false, nil
 	}
@@ -214,9 +280,8 @@ func (q *Queue) claim(ctx context.Context, name string, k *kind) (j Job, ok bool
 	}
 	err = q.db.Write(ctx, func(tx *sql.Tx) error {
 		var p string
-		e := tx.QueryRowContext(ctx, `UPDATE jobs SET state='running', started_at=?, attempts=attempts+1 WHERE id=(
-			SELECT id FROM jobs WHERE kind=? AND state='queued' AND run_at<=? AND priority>=?`+cond+` ORDER BY priority DESC, run_at, id LIMIT 1)
-			RETURNING id, kind, key, payload, priority, attempts`, now, name, now, minP).Scan(&j.ID, &j.Kind, &j.Key, &p, &j.Priority, &j.Attempts)
+		e := tx.QueryRowContext(ctx, `UPDATE jobs SET state='running', started_at=?, attempts=attempts+1 WHERE id=? AND state='queued'
+			RETURNING id, kind, key, payload, priority, attempts`, now, id).Scan(&j.ID, &j.Kind, &j.Key, &p, &j.Priority, &j.Attempts)
 		j.Payload = json.RawMessage(p)
 		return e
 	})
@@ -233,32 +298,68 @@ func (q *Queue) work(ctx context.Context, k *kind, j Job) {
 				err = fmt.Errorf("panic: %v\n%s", r, debug.Stack())
 			}
 		}()
+		ctx, cancel := ctx, context.CancelFunc(func() {})
+		if k.limit > 0 {
+			ctx, cancel = context.WithTimeout(ctx, k.limit)
+		}
+		defer cancel()
 		return k.h(ctx, j)
 	}()
-	// Finish even when shutting down, unless writes are already refused, in
-	// which case the next writer re-queues it.
-	fctx := context.WithoutCancel(ctx)
 	var later Later
 	var perm Permanent
+	var w waiter
 	now := time.Now()
+	again := func(d time.Duration, why string) {
+		q.finish(ctx, j, `UPDATE jobs SET state='queued', attempts=attempts-1, run_at=?, error=? WHERE id=?`, now.Add(d).Unix(), why, j.ID)
+	}
 	switch {
 	case err == nil:
-		err = q.db.Exec(fctx, `UPDATE jobs SET state='done', finished_at=?, error='' WHERE id=?`, now.Unix(), j.ID)
+		q.finish(ctx, j, `UPDATE jobs SET state='done', finished_at=?, error='' WHERE id=?`, now.Unix(), j.ID)
 	case ctx.Err() != nil:
-		err = q.db.Exec(fctx, `UPDATE jobs SET state='queued', attempts=attempts-1 WHERE id=?`, j.ID)
+		q.finish(ctx, j, `UPDATE jobs SET state='queued', attempts=attempts-1 WHERE id=?`, j.ID)
 	case errors.As(err, &later):
-		err = q.db.Exec(fctx, `UPDATE jobs SET state='queued', attempts=attempts-1, run_at=?, error=? WHERE id=?`, now.Add(later.After).Unix(), later.Error(), j.ID)
+		again(later.After, later.Error())
 	case errors.As(err, &perm):
 		q.log.Warn("job failed", "kind", j.Kind, "key", j.Key, "err", err)
-		err = q.db.Exec(fctx, `UPDATE jobs SET state='failed', finished_at=?, error=? WHERE id=?`, now.Unix(), err.Error(), j.ID)
+		q.finish(ctx, j, `UPDATE jobs SET state='failed', finished_at=?, error=? WHERE id=?`, now.Unix(), err.Error(), j.ID)
+	case errors.As(err, &w):
+		// The others for this site would only find out the same.
+		if g := group(j.Key); k.perGroup > 0 && g != "" && k.pause(g, w.RetryIn()) {
+			q.log.Info("jobs held back", "kind", j.Kind, "for", strings.TrimSuffix(g, "|"), "wait", w.RetryIn().Round(time.Second), "err", err)
+		}
+		again(w.RetryIn(), err.Error())
 	default:
 		q.log.Warn("job failed", "kind", j.Kind, "key", j.Key, "attempt", j.Attempts, "err", err)
 		back := time.Duration(1<<min(j.Attempts, 8)) * 30 * time.Second
-		err = q.db.Exec(fctx, `UPDATE jobs SET state=CASE WHEN attempts>=max_attempts THEN 'failed' ELSE 'queued' END,
+		back += rand.N(back / 10)
+		q.finish(ctx, j, `UPDATE jobs SET state=CASE WHEN attempts>=max_attempts THEN 'failed' ELSE 'queued' END,
 			finished_at=CASE WHEN attempts>=max_attempts THEN ? ELSE NULL END, run_at=?, error=? WHERE id=?`, now.Unix(), now.Add(back).Unix(), err.Error(), j.ID)
 	}
-	if err != nil && !errors.Is(err, db.ErrReadOnly) && !errors.Is(err, db.ErrNotOpen) {
-		q.log.Error("finish job", "id", j.ID, "err", err)
+}
+
+// finish records how a job ended, trying until it is written. A job left
+// "running" would block its key, and its share of the workers, until the next
+// restart. When the work stops it tries once more and leaves the rest to the
+// next writer, which queues it again.
+func (q *Queue) finish(ctx context.Context, j Job, query string, args ...any) {
+	for wait := time.Second; ; wait = min(2*wait, 30*time.Second) {
+		stopping := ctx.Err() != nil
+		err := q.db.Exec(context.WithoutCancel(ctx), query, args...)
+		if err == nil {
+			return
+		}
+		if !errors.Is(err, db.ErrReadOnly) && !errors.Is(err, db.ErrNotOpen) {
+			q.log.Error("finish job", "id", j.ID, "err", err)
+		}
+		if stopping {
+			return
+		}
+		t := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+		case <-t.C:
+		}
+		t.Stop()
 	}
 }
 

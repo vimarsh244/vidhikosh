@@ -18,7 +18,6 @@ type robotRule struct {
 type robots struct {
 	rules   []robotRule
 	delay   time.Duration
-	deny    bool // unreachable: RFC 9309 says assume everything is disallowed
 	fetched time.Time
 }
 
@@ -85,9 +84,6 @@ func parseRobots(body, product string) robots {
 
 // allowed applies the longest matching rule; allow wins a tie.
 func (r robots) allowed(path string) bool {
-	if r.deny {
-		return false
-	}
 	best, ok := -1, true
 	for _, x := range r.rules {
 		if !robotMatch(x.path, path) {
@@ -121,45 +117,42 @@ func robotMatch(pat, path string) bool {
 	return !end || pos == len(path)
 }
 
-// robotsFor returns cached rules for a host, refreshed daily.
-func (c *Client) robotsFor(ctx context.Context, u *url.URL) robots {
+// robotsFor returns cached rules for a host, refreshed daily. An error means
+// they cannot be read now.
+func (c *Client) robotsFor(ctx context.Context, u *url.URL) (robots, error) {
 	key := u.Scheme + "://" + u.Host
 	c.mu.Lock()
 	r, ok := c.robots[key]
 	c.mu.Unlock()
-	life := 24 * time.Hour
-	if r.deny {
-		life = 5 * time.Minute
+	if ok && time.Since(r.fetched) < 24*time.Hour {
+		return r, nil
 	}
-	if ok && time.Since(r.fetched) < life {
-		return r
-	}
-	r = robots{}
+	ctx, cancel := context.WithTimeout(ctx, min(c.o.Timeout, time.Minute))
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", key+"/robots.txt", nil)
 	if err != nil {
-		return robots{deny: true}
+		return r, err
 	}
 	req.Header.Set("User-Agent", c.ua)
 	res, err := c.send(req)
+	if err != nil {
+		return r, err
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(res.Body, 500<<10))
+	if err != nil {
+		return r, err
+	}
+	r = robots{}
 	switch {
-	case err != nil:
-		if ctx.Err() != nil {
-			return robots{deny: true}
-		}
-		r.deny = true
-	default:
-		b, _ := io.ReadAll(io.LimitReader(res.Body, 500<<10))
-		res.Body.Close()
-		switch {
-		case res.StatusCode >= 500:
-			r.deny = true
-		case res.StatusCode == 200 && !strings.Contains(strings.ToLower(res.Header.Get("Content-Type")), "html"):
-			r = parseRobots(string(b), "vidhikosh")
-		}
+	case res.StatusCode >= 500 || res.StatusCode == http.StatusTooManyRequests:
+		return r, StatusError{res.StatusCode, req.URL.String()}
+	case res.StatusCode == 200 && !strings.Contains(strings.ToLower(res.Header.Get("Content-Type")), "html"):
+		r = parseRobots(string(b), "vidhikosh")
 	}
 	r.fetched = time.Now()
 	c.mu.Lock()
 	c.robots[key] = r
 	c.mu.Unlock()
-	return r
+	return r, nil
 }

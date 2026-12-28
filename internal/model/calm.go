@@ -34,7 +34,7 @@ func Calm(s string) string {
 		}
 	}
 	// "Vs." and "dated" among capitals do not make it mixed case.
-	if up < 8 || low*4 > up {
+	if up < 7 || low*4 > up {
 		return s
 	}
 	first := true

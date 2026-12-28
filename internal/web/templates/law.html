@@ -1,4 +1,7 @@
-{{define "paper"}}lilac{{end}}{{define "wide"}}wide{{end}}{{define "up"}}/laws{{end}}{{define "upname"}}Laws{{end}}{{define "note"}}Subject{{end}}
-{{define "main"}}{{$k := .Data.Law}}<h1>{{lawName $k}}</h1><div class="cols"><div>{{if .Data.Acts}}<h2>Acts and rules</h2><ul>{{range .Data.Acts}}<li class="r pg"><i class="sw cream"></i><div><a href="/acts/{{.Key}}">{{.Title}}</a></div></li>{{end}}</ul>{{end}}
-{{if .Data.Kinds}}<h2>By kind</h2><ul class="places sm">{{range .Data.Kinds}}<li><a href="/search?law={{$k}}&amp;kind={{.Key}}&amp;sort=newest">{{kindName .Key}}</a><span>{{num .N}}</span></li>{{end}}</ul>{{end}}</div>
-<div>{{if .Data.Days}}<h2>Latest</h2><ul>{{range .Data.Days}}{{range .Docs}}{{template "pg" (dict "D" . "Side" (short .Date))}}{{end}}{{end}}</ul><p class="more mt"><a href="/search?law={{$k}}&amp;sort=newest">See everything in {{lawName $k}}</a></p>{{else}}<h2>No documents yet</h2><p class="f">They appear here as the official sites publish them.</p>{{end}}</div></div>{{end}}
+{{define "w"}}full{{end}}
+{{define "crumbs"}}<nav class="crumbs" aria-label="Where this is"><a href="/laws">Laws</a></nav>{{end}}
+{{define "here"}}<h1>{{lawName .Data.Law}}</h1>{{end}}
+{{define "acts"}}<a class="tx" href="/search?law={{.Data.Law}}&amp;sort=newest">{{icon "search"}}<span>Search in {{lawShort .Data.Law}}</span></a>{{end}}
+{{define "main"}}{{$k := .Data.Law}}<div class="split"><div class="body">{{range .Data.Months}}{{if .Docs}}<h2 class="grp">{{month .Date}}<i>{{len .Docs}}</i></h2><ul class="list">{{range .Docs}}{{template "row" (dict "D" . "Law" false "Date" true)}}{{end}}</ul>{{end}}{{else}}<div class="none"><h2>No documents yet</h2><p>They appear here as the official sites publish them.</p></div>{{end}}{{if .Data.Months}}<p class="more"><a href="/search?law={{$k}}&amp;sort=newest">See everything in {{lawName $k}}</a></p>{{end}}</div>
+<aside class="side">{{if .Data.Acts}}<section><h2>Acts and rules</h2><ul class="lk">{{range .Data.Acts}}<li><a href="/acts/{{.Key}}">{{icon "book"}}<span>{{.Title}}</span></a></li>{{end}}</ul></section>{{end}}
+{{if .Data.Kinds}}<section><h2>By kind</h2><ul class="lk">{{range .Data.Kinds}}<li><a href="/search?law={{$k}}&amp;kind={{.Key}}&amp;sort=newest">{{kicon .Key}}<span>{{kindName .Key}}</span><i>{{num .N}}</i></a></li>{{end}}</ul></section>{{end}}</aside></div>{{end}}

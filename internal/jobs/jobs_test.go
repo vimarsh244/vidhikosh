@@ -40,17 +40,19 @@ func TestQueue(t *testing.T) {
 	d.Exec(ctx, `INSERT INTO jobs(kind,state,run_at,created_at) VALUES('ok','running',0,0)`)
 	done := make(chan struct{})
 	go func() { q.Run(ctx); close(done) }()
-	time.Sleep(700 * time.Millisecond)
+	var finished, failed, queued int
+	for end := time.Now().Add(time.Minute); time.Now().Before(end) && (finished != 3 || failed != 1 || queued != 1); time.Sleep(20 * time.Millisecond) {
+		d.Read().QueryRow(`SELECT count(*) FROM jobs WHERE state='done'`).Scan(&finished)
+		d.Read().QueryRow(`SELECT count(*) FROM jobs WHERE state='failed'`).Scan(&failed)
+		d.Read().QueryRow(`SELECT count(*) FROM jobs WHERE state='queued' AND error LIKE 'panic%'`).Scan(&queued)
+	}
 	cancel()
 	<-done
 	if ok.Load() != 3 || perm.Load() != 1 {
 		t.Fatalf("ok %d perm %d", ok.Load(), perm.Load())
 	}
-	var failed, queued int
-	d.Read().QueryRow(`SELECT count(*) FROM jobs WHERE state='failed'`).Scan(&failed)
-	d.Read().QueryRow(`SELECT count(*) FROM jobs WHERE state='queued' AND error LIKE 'panic%'`).Scan(&queued)
-	if failed != 1 || queued != 1 {
-		t.Fatalf("failed %d queued %d", failed, queued)
+	if finished != 3 || failed != 1 || queued != 1 {
+		t.Fatalf("done %d failed %d queued %d", finished, failed, queued)
 	}
 	if n, err := q.Retry(context.Background(), ""); n != 1 || err != nil {
 		t.Fatal(n, err)
